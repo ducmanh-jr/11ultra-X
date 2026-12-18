@@ -49,6 +49,8 @@ import com.ducmanh.ultra11x.data.AppWakeMode
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
+import com.ducmanh.ultra11x.shizuku.ShizukuBridge
+import com.ducmanh.ultra11x.shizuku.ShizukuState
 import com.ducmanh.ultra11x.ui.components.PillSelector
 import com.ducmanh.ultra11x.ui.components.SettingNavRow
 import com.ducmanh.ultra11x.ui.components.SettingSwitchRow
@@ -68,6 +70,8 @@ fun SettingsScreen(
     val displays by RearHubRepository.displays.collectAsState()
     val systemTimeoutMs by RearHubRepository.systemTimeoutMs.collectAsState()
     val statusLog by RearHubRepository.statusLog.collectAsState()
+    val shizukuState by ShizukuBridge.state.collectAsState()
+    val rootReady by RearHubRepository.rootReady.collectAsState()
 
     var resumeTick by remember { mutableIntStateOf(0) }
     var showAppPicker by remember { mutableStateOf(false) }
@@ -141,6 +145,62 @@ fun SettingsScreen(
                         }
                     )
                     Spacer(Modifier.height(4.dp))
+                    when {
+                        shizukuState == ShizukuState.READY -> {
+                            Text(
+                                text = "✓ Đã kết nối Shizuku (không cần Root)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF16A34A)
+                            )
+                        }
+                        rootReady -> {
+                            Text(
+                                text = "✓ Đã kết nối Root",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF16A34A)
+                            )
+                        }
+                        else -> {
+                            val hintText = when (shizukuState) {
+                                ShizukuState.PERMISSION_REQUIRED ->
+                                    "◐ Đã thấy Shizuku đang chạy — bấm để cấp quyền"
+                                ShizukuState.NOT_RUNNING ->
+                                    "◐ Đã cài Shizuku nhưng chưa bật — mở app để bắt đầu"
+                                ShizukuState.NOT_INSTALLED ->
+                                    "◐ Chưa có Root/Shizuku — cần cài Shizuku (không cần Root)"
+                                ShizukuState.READY -> ""
+                            }
+                            Text(
+                                text = hintText,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFD97706)
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    if (shizukuState == ShizukuState.PERMISSION_REQUIRED) {
+                                        ShizukuBridge.requestPermission()
+                                    } else {
+                                        ShizukuBridge.openOrInstallShizuku(context)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    when (shizukuState) {
+                                        ShizukuState.PERMISSION_REQUIRED -> "Cấp quyền Shizuku ngay"
+                                        ShizukuState.NOT_RUNNING -> "Mở Shizuku để Bắt đầu"
+                                        ShizukuState.NOT_INSTALLED -> "Cài Shizuku (Không cần Root)"
+                                        ShizukuState.READY -> "Shizuku đã sẵn sàng"
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = statusLog,
                         style = MaterialTheme.typography.bodySmall,

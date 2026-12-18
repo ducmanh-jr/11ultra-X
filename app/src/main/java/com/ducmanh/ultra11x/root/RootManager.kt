@@ -2,6 +2,7 @@ package com.ducmanh.ultra11x.root
 
 import android.content.Context
 import android.provider.Settings
+import com.ducmanh.ultra11x.shizuku.ShizukuBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -34,7 +35,17 @@ object RootManager {
         }
     }
 
-    suspend fun run(cmd: String): RootResult = withContext(Dispatchers.IO) {
+    suspend fun run(cmd: String): RootResult {
+        if (ShizukuBridge.isReady()) {
+            return ShizukuBridge.run(cmd)
+        }
+        if (isSuBinaryPresent()) {
+            return runSu(cmd)
+        }
+        return RootResult(false, -1, "Chưa kết nối Shizuku (không cần Root) hoặc Root.")
+    }
+
+    private suspend fun runSu(cmd: String): RootResult = withContext(Dispatchers.IO) {
         var process: Process? = null
         try {
             process = ProcessBuilder("su", "-c", cmd)
@@ -59,9 +70,12 @@ object RootManager {
     }
 
     suspend fun requestRoot(): Boolean {
-        val res = run("id")
+        val res = runSu("id")
         return res.ok && res.output.contains("uid=0")
     }
+
+    suspend fun isPrivilegedReady(): Boolean =
+        ShizukuBridge.isReady() || (isSuBinaryPresent() && requestRoot())
 
     suspend fun grantAll(context: Context): List<Pair<String, Boolean>> {
         val pkg = context.packageName

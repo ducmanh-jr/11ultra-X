@@ -13,6 +13,8 @@ import com.ducmanh.ultra11x.data.RearHubConfig
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.root.RootManager
+import com.ducmanh.ultra11x.shizuku.ShizukuBridge
+import com.ducmanh.ultra11x.shizuku.ShizukuState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,12 +33,14 @@ object RearDisplayEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var configJob: Job? = null
+    private var shizukuStateJob: Job? = null
     private var appPollJob: Job? = null
     private var keepAwakeJob: Job? = null
 
     private var lastWakeMs = 0L
     private var lastForegroundPkg: String? = null
     private var hasSeededForegroundPkg = false
+    private var lastObservedShizukuState: ShizukuState? = null
     private val lastDisplayStates = mutableMapOf<Int, Int>()
 
     private val baseIgnoredPackages = setOf(
@@ -96,6 +100,8 @@ object RearDisplayEngine {
             appContext.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
 
         RearHubRepository.init(appContext)
+        ShizukuBridge.init(appContext)
+
         RearDisplayInspector.listDisplays(appContext).forEach { info ->
             displayManager.getDisplay(info.displayId)?.let { d ->
                 lastDisplayStates[info.displayId] = d.state
@@ -109,6 +115,21 @@ object RearDisplayEngine {
                 if (!cfg.keepAwakeEnforced) {
                     keepAwakeJob?.cancel()
                     keepAwakeJob = null
+                }
+            }
+        }
+
+        shizukuStateJob = scope.launch {
+            ShizukuBridge.state.collect { st ->
+                val prev = lastObservedShizukuState
+                lastObservedShizukuState = st
+                if (st == ShizukuState.READY && prev != ShizukuState.READY) {
+                    RearHubRepository.setRootReady(true)
+                    val timeoutMs = RootManager.readSystemSubscreenTimeoutMs(appContext)
+                    RearHubRepository.setSystemTimeoutMs(timeoutMs)
+                    RearHubRepository.setStatusLog(
+                        "Shizuku đã sẵn sàng (không cần Root). Bạn có thể đổi thời gian sáng hoặc bật màn phụ ngay."
+                    )
                 }
             }
         }
@@ -128,22 +149,33 @@ object RearDisplayEngine {
         evaluateAppWatcher(RearHubRepository.config.value)
 
         scope.launch {
+            val shizukuState = ShizukuBridge.refreshState()
             val timeoutMs = RootManager.readSystemSubscreenTimeoutMs(appContext)
             RearHubRepository.setSystemTimeoutMs(timeoutMs)
 
-            if (probeRoot) {
+            if (shizukuState == ShizukuState.READY) {
+                RearHubRepository.setRootReady(true)
+                if (probeRoot) {
+                    RearHubRepository.setStatusLog("Đã quét lại • Shizuku sẵn sàng (không cần Root).")
+                }
+            } else if (probeRoot) {
                 val hasSu = RootManager.isSuBinaryPresent()
-                if (hasSu) {
-                    val granted = RootManager.requestRoot()
-                    RearHubRepository.setRootReady(granted)
-                    if (granted) {
-                        RearHubRepository.setStatusLog("Đã quét lại • Root sẵn sàng.")
-                    } else {
-                        RearHubRepository.setStatusLog("Đã quét lại • Chưa cấp quyền Root trong tab Cấp quyền.")
-                    }
+                if (hasSu && RootManager.requestRoot()) {
+                    RearHubRepository.setRootReady(true)
+                    RearHubRepository.setStatusLog("Đã quét lại • Root sẵn sàng.")
                 } else {
                     RearHubRepository.setRootReady(false)
-                    RearHubRepository.setStatusLog("Đã quét lại • Không phát hiện su (Magisk/KernelSU).")
+                    val msg = when (shizukuState) {
+                        ShizukuState.PERMISSION_REQUIRED ->
+                            "Đã thấy Shizuku đang chạy — bấm 'Cấp quyền Shizuku' để kích hoạt."
+                        ShizukuState.NOT_RUNNING ->
+                            "Đã cài Shizuku nhưng chưa bật — mở app Shizuku bấm Bắt đầu (Gỡ lỗi không dây)."
+                        ShizukuState.NOT_INSTALLED ->
+                            "Máy chưa Root — cần cài Shizuku (miễn phí, không cần Root) để đổi thời gian sáng & bật màn phụ."
+                        ShizukuState.READY ->
+                            "Đã quét lại • Shizuku sẵn sàng (không cần Root)."
+                    }
+                    RearHubRepository.setStatusLog(msg)
                 }
             }
         }
@@ -165,10 +197,12 @@ object RearDisplayEngine {
                     "Đã đổi thời gian sáng màn phụ thành ${formatTimeoutLabel(seconds)} (subscreen_display_time=${actual ?: ms} ms)."
                 )
             } else {
-                RearHubRepository.setRootReady(false)
+                if (!ShizukuBridge.isReady()) {
+                    RearHubRepository.setRootReady(false)
+                }
                 val detail = res.output.ifBlank { "exit=${res.exitCode}" }
                 RearHubRepository.setStatusLog(
-                    "Không ghi được cài đặt hệ thống (cần cấp quyền Root ở tab Cấp quyền). Lỗi: $detail"
+                    "Không ghi được cài đặt hệ thống (cần kết nối Shizuku không cần Root ở tab Cấp quyền). Lỗi: $detail"
                 )
             }
         }
@@ -198,10 +232,12 @@ object RearDisplayEngine {
         lastWakeMs = now
         val res = RootManager.wakeRearDisplayOnly(target.displayId)
         if (!res.ok) {
-            RearHubRepository.setRootReady(false)
+            if (!ShizukuBridge.isReady()) {
+                RearHubRepository.setRootReady(false)
+            }
             val detail = res.output.ifBlank { "exit=${res.exitCode}" }
             RearHubRepository.setStatusLog(
-                "Chưa bật được màn phụ ID=${target.displayId} (cần cấp quyền Root ở tab Cấp quyền): $detail"
+                "Chưa bật được màn phụ ID=${target.displayId} (cần kết nối Shizuku không cần Root ở tab Cấp quyền): $detail"
             )
             return
         }
@@ -256,7 +292,9 @@ object RearDisplayEngine {
                 if (d.state != Display.STATE_ON) {
                     val r = RootManager.wakeRearDisplayOnly(rearDisplayId)
                     if (!r.ok) {
-                        RearHubRepository.setRootReady(false)
+                        if (!ShizukuBridge.isReady()) {
+                            RearHubRepository.setRootReady(false)
+                        }
                         break
                     }
                 }

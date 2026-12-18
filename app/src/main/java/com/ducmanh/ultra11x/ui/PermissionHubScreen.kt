@@ -47,6 +47,8 @@ import com.ducmanh.ultra11x.BuildConfig
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.root.RootManager
+import com.ducmanh.ultra11x.shizuku.ShizukuBridge
+import com.ducmanh.ultra11x.shizuku.ShizukuState
 import kotlinx.coroutines.launch
 
 @Composable
@@ -58,8 +60,12 @@ fun PermissionHubScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val config by RearHubRepository.config.collectAsState()
+    val shizukuState by ShizukuBridge.state.collectAsState()
 
     var refreshTick by remember { mutableIntStateOf(0) }
+    var shizukuBusy by remember { mutableStateOf(false) }
+    var shizukuResults by remember { mutableStateOf<List<Pair<String, Boolean>>>(emptyList()) }
+    var shizukuActionMessage by remember { mutableStateOf<String?>(null) }
     var suPresent by remember { mutableStateOf(false) }
     var rootGranted by remember { mutableStateOf(false) }
     var rootBusy by remember { mutableStateOf(false) }
@@ -67,6 +73,7 @@ fun PermissionHubScreen(
     var rootActionMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(refreshTick) {
+        ShizukuBridge.refreshState()
         suPresent = RootManager.isSuBinaryPresent()
     }
 
@@ -113,13 +120,173 @@ fun PermissionHubScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Cấp nhanh toàn bộ quyền qua Root hoặc mở từng trang Cài đặt HyperOS.",
+                text = "Khuyên dùng Shizuku (không cần Root) để điều khiển màn hình phụ, hoặc dùng Root nếu máy đã root.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(0xFF64748B)
             )
         }
 
-        // 1. ROOT PERMISSION CARD (TOP)
+        // 0. SHIZUKU CARD (RECOMMENDED – NO ROOT)
+        item {
+            OutlinedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.outlinedCardColors(containerColor = Color.White),
+                border = BorderStroke(
+                    1.5.dp,
+                    if (shizukuState == ShizukuState.READY) Color(0xFF86EFAC) else Color(0xFF0284C7)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "SHIZUKU (Không cần Root)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0F172A)
+                        )
+                        Text(
+                            text = when (shizukuState) {
+                                ShizukuState.READY -> "✓ Đã sẵn sàng"
+                                ShizukuState.PERMISSION_REQUIRED -> "Chờ cấp quyền"
+                                ShizukuState.NOT_RUNNING -> "Chưa bật dịch vụ"
+                                ShizukuState.NOT_INSTALLED -> "Chưa cài đặt"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = when (shizukuState) {
+                                ShizukuState.READY -> Color(0xFF16A34A)
+                                ShizukuState.PERMISSION_REQUIRED,
+                                ShizukuState.NOT_RUNNING -> Color(0xFFD97706)
+                                ShizukuState.NOT_INSTALLED -> Color(0xFF64748B)
+                            }
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    if (shizukuState != ShizukuState.READY) {
+                        Text(
+                            text = "1. Cài ứng dụng Shizuku (Google Play / shizuku.rikka.app)\n" +
+                                "2. Mở Shizuku → Ghép nối bằng Gỡ lỗi không dây → bấm Bắt đầu\n" +
+                                "3. Quay lại 11ultra-X bấm \"Cấp quyền Shizuku\"",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF475569)
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    } else {
+                        Text(
+                            text = "Shizuku đã kết nối. Bạn có thể đổi thời gian sáng màn phụ, tự bật sáng khi mở app, và cấp nhanh toàn bộ quyền bên dưới.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF475569)
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+
+                    when (shizukuState) {
+                        ShizukuState.NOT_INSTALLED -> {
+                            Button(
+                                onClick = { ShizukuBridge.openOrInstallShizuku(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0284C7),
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Cài Shizuku")
+                            }
+                        }
+                        ShizukuState.NOT_RUNNING -> {
+                            Button(
+                                onClick = { ShizukuBridge.openOrInstallShizuku(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0284C7),
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Mở Shizuku")
+                            }
+                        }
+                        ShizukuState.PERMISSION_REQUIRED -> {
+                            Button(
+                                onClick = {
+                                    ShizukuBridge.requestPermission()
+                                    refreshTick++
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0284C7),
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Cấp quyền Shizuku")
+                            }
+                        }
+                        ShizukuState.READY -> {
+                            Button(
+                                enabled = !shizukuBusy,
+                                onClick = {
+                                    scope.launch {
+                                        shizukuBusy = true
+                                        shizukuResults = RootManager.grantAll(context)
+                                        val okCount = shizukuResults.count { it.second }
+                                        shizukuActionMessage = "Đã cấp $okCount/${shizukuResults.size} quyền qua Shizuku."
+                                        shizukuBusy = false
+                                        refreshTick++
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0284C7),
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Cấp TẤT CẢ quyền qua Shizuku")
+                            }
+                        }
+                    }
+
+                    if (shizukuActionMessage != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = shizukuActionMessage!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF0284C7),
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    if (shizukuResults.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        shizukuResults.forEach { (label, ok) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFF334155)
+                                )
+                                Text(
+                                    text = if (ok) "✓" else "✗",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (ok) Color(0xFF16A34A) else Color(0xFFDC2626)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1. ROOT PERMISSION CARD
         item {
             OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),

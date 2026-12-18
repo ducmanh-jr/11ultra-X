@@ -12,6 +12,7 @@
 
     <queries>
         <package android:name="com.xiaomi.misubscreenui" />
+        <package android:name="moe.shizuku.manager" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

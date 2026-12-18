@@ -4,3 +4,11 @@
 -keep class com.ducmanh.ultra11x.service.** { *; }
 -keep class com.ducmanh.ultra11x.mirror.** { *; }
 -keep class com.ducmanh.ultra11x.updater.** { *; }
+
+# Shizuku
+-keep class rikka.shizuku.** { *; }
+-keep class moe.shizuku.** { *; }
+-keep class com.ducmanh.ultra11x.shizuku.** { *; }
+-keepclassmembers class com.ducmanh.ultra11x.shizuku.RearShellUserService {
+    public <init>();
+}
