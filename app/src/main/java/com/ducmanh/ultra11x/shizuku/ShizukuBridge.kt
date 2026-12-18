@@ -31,7 +31,8 @@ enum class ShizukuState {
 
 object ShizukuBridge {
 
-    const val SHIZUKU_PACKAGE = "moe.shizuku.manager"
+    const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+    private const val LEGACY_SHIZUKU_PACKAGE = "moe.shizuku.manager"
     private const val REQUEST_CODE = 1104
 
     private var initialized = false
@@ -106,21 +107,28 @@ object ShizukuBridge {
     }
 
     fun isInstalled(context: Context): Boolean {
-        return try {
-            context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
-            true
-        } catch (_: Exception) {
-            false
+        return listOf(SHIZUKU_PACKAGE, LEGACY_SHIZUKU_PACKAGE).any { pkg ->
+            try {
+                context.packageManager.getPackageInfo(pkg, 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 
     fun refreshState(): ShizukuState {
         if (!initialized) return ShizukuState.NOT_INSTALLED
         val next = when {
-            !isInstalled(appContext) -> ShizukuState.NOT_INSTALLED
-            !safePingBinder() -> ShizukuState.NOT_RUNNING
-            safeIsPreV11() || !safeHasPermission() -> ShizukuState.PERMISSION_REQUIRED
-            else -> ShizukuState.READY
+            safePingBinder() -> {
+                if (!safeIsPreV11() && safeHasPermission()) {
+                    ShizukuState.READY
+                } else {
+                    ShizukuState.PERMISSION_REQUIRED
+                }
+            }
+            isInstalled(appContext) -> ShizukuState.NOT_RUNNING
+            else -> ShizukuState.NOT_INSTALLED
         }
         _state.value = next
         return next
@@ -143,10 +151,12 @@ object ShizukuBridge {
     }
 
     fun openOrInstallShizuku(context: Context) {
-        val launch = context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
-            ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-        if (launch != null && launchSafely(context, launch)) {
-            return
+        for (pkg in listOf(SHIZUKU_PACKAGE, LEGACY_SHIZUKU_PACKAGE)) {
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+                ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            if (launch != null && launchSafely(context, launch)) {
+                return
+            }
         }
         val market = Intent(Intent.ACTION_VIEW, "market://details?id=$SHIZUKU_PACKAGE".toUri())
             .apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
