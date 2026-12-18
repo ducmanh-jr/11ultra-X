@@ -132,4 +132,29 @@ object RootManager {
         val y = centerY.coerceAtLeast(1)
         return run("input -d $rearDisplayId tap $x $y; sleep 0.12; input -d $rearDisplayId tap $x $y")
     }
+
+    suspend fun launchRearAppIcon(
+        appPackage: String,
+        rearDisplayId: Int,
+        targetPackage: String,
+        durationMs: Long,
+        sessionId: Long,
+        isHome: Boolean
+    ): RootResult {
+        if (rearDisplayId <= 0) {
+            return RootResult(false, -1, "Từ chối mở trên displayId=$rearDisplayId (màn chính)")
+        }
+        val pkgRegex = Regex("^[A-Za-z0-9._]+$")
+        if (!pkgRegex.matches(targetPackage) || !pkgRegex.matches(appPackage)) {
+            return RootResult(false, -1, "Tên gói ứng dụng không hợp lệ")
+        }
+        val safeDuration = durationMs.coerceIn(1000L, 30_000L)
+        return run(
+            "am start -W --display $rearDisplayId -n $appPackage/.display.RearAppIconActivity " +
+                "--es target_pkg $targetPackage " +
+                "--el duration_ms $safeDuration " +
+                "--el session_id $sessionId " +
+                "--ez is_home $isHome"
+        )
+    }
 }

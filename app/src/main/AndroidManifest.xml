@@ -28,6 +28,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Ultra11X">
 
+        <meta-data
+            android:name="miui.rear.policy"
+            android:value="1" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -37,6 +41,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".display.RearAppIconActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:resizeableActivity="true"
+            android:showWhenLocked="true"
+            android:taskAffinity="com.ducmanh.ultra11x.rear_icon"
+            android:theme="@style/Theme.Ultra11X">
+            <meta-data
+                android:name="miui.rear.policy"
+                android:value="1" />
         </activity>
 
         <provider

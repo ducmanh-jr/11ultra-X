@@ -38,17 +38,22 @@ object RearDisplayEngine {
     private var keepAwakeJob: Job? = null
 
     private var lastWakeMs = 0L
+    private var lastIconLaunchMs = 0L
+    private var lastIconPkg: String? = null
     private var lastForegroundPkg: String? = null
     private var hasSeededForegroundPkg = false
     private var lastObservedShizukuState: ShizukuState? = null
     private val lastDisplayStates = mutableMapOf<Int, Int>()
 
-    private val baseIgnoredPackages = setOf(
+    private val baseHomePackages = setOf(
         "com.miui.home",
+        "com.android.launcher",
+        "com.android.launcher3"
+    )
+
+    private val baseSystemIgnoredPackages = setOf(
         "com.android.systemui",
         "com.xiaomi.misubscreenui",
-        "com.android.launcher",
-        "com.android.launcher3",
         "com.android.permissioncontroller",
         "com.google.android.inputmethod.latin"
     )
@@ -215,6 +220,82 @@ object RearDisplayEngine {
         }
     }
 
+    fun testAppIconPreview() {
+        if (!initialized) return
+        scope.launch {
+            showRearAppIcon(
+                targetPkg = appContext.packageName,
+                durationSec = RearHubRepository.config.value.appIconDurationSec,
+                isHome = false,
+                bypassThrottle = true
+            )
+        }
+    }
+
+    private suspend fun showRearAppIcon(
+        targetPkg: String,
+        durationSec: Int,
+        isHome: Boolean,
+        bypassThrottle: Boolean = false
+    ) {
+        val now = System.currentTimeMillis()
+        if (!bypassThrottle && targetPkg == lastIconPkg && now - lastIconLaunchMs < 1200L) {
+            return
+        }
+
+        val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
+        if (target == null || target.displayId == Display.DEFAULT_DISPLAY) {
+            RearHubRepository.setStatusLog(
+                "Không tìm thấy màn hình phụ (displayId ≠ 0) — đã hủy để không ảnh hưởng màn chính."
+            )
+            return
+        }
+
+        val wakeRes = RootManager.wakeRearDisplayOnly(target.displayId)
+        if (!wakeRes.ok) {
+            if (!ShizukuBridge.isReady()) {
+                RearHubRepository.setRootReady(false)
+            }
+            val detail = wakeRes.output.ifBlank { "exit=${wakeRes.exitCode}" }
+            RearHubRepository.setStatusLog(
+                "Chưa bật được icon trên ID=${target.displayId} (cần kết nối Shizuku): $detail"
+            )
+            return
+        }
+
+        RearHubRepository.setRootReady(true)
+        delay(120L)
+
+        val safeDurationSec = durationSec.coerceIn(1, 30)
+        val launchRes = RootManager.launchRearAppIcon(
+            appPackage = appContext.packageName,
+            rearDisplayId = target.displayId,
+            targetPackage = targetPkg,
+            durationMs = safeDurationSec * 1000L,
+            sessionId = now,
+            isHome = isHome
+        )
+
+        lastIconLaunchMs = now
+        lastIconPkg = targetPkg
+
+        if (!launchRes.ok || launchRes.output.contains("Error:", ignoreCase = true)) {
+            val detail = launchRes.output.ifBlank { "exit=${launchRes.exitCode}" }
+            RearHubRepository.setStatusLog("Lỗi mở icon trên ID=${target.displayId}: $detail")
+            return
+        }
+
+        val label = if (isHome) "Màn hình chính" else resolveAppLabel(targetPkg)
+        RearHubRepository.setStatusLog(
+            "Đã bật icon $label trên ID=${target.displayId} (${safeDurationSec}s)."
+        )
+
+        val cfg = RearHubRepository.config.value
+        if (cfg.keepAwakeEnforced && (cfg.timeoutSeconds > 30 || cfg.timeoutSeconds == 0)) {
+            startKeepAwakeWindow(target.displayId, cfg.timeoutSeconds)
+        }
+    }
+
     private suspend fun wakeRearScreen(reason: String) {
         val now = System.currentTimeMillis()
         if (reason != "Bật thủ công" && now - lastWakeMs < 2000L) {
@@ -303,9 +384,8 @@ object RearDisplayEngine {
     }
 
     private fun evaluateAppWatcher(cfg: RearHubConfig) {
-        val shouldPoll = cfg.wakeOnAppLaunch &&
-            PermissionNavigator.hasUsageAccess(appContext) &&
-            (cfg.appWakeMode == AppWakeMode.ANY_APP || cfg.appWakePackages.isNotEmpty())
+        val shouldPoll = (cfg.showAppIconOnLaunch || cfg.wakeOnAppLaunch) &&
+            PermissionNavigator.hasUsageAccess(appContext)
 
         RearHubRepository.setAppWatcherActive(shouldPoll)
 
@@ -353,31 +433,44 @@ object RearDisplayEngine {
             return
         }
         if (latestPkg == lastForegroundPkg) return
+
+        val systemIgnored = baseSystemIgnoredPackages + appContext.packageName
+        if (latestPkg in systemIgnored) return
+
         lastForegroundPkg = latestPkg
 
-        val shouldWake = when (cfg.appWakeMode) {
-            AppWakeMode.ANY_APP -> latestPkg !in resolveIgnoredPackages()
-            AppWakeMode.SELECTED_APPS -> latestPkg in cfg.appWakePackages
+        val isHome = latestPkg in resolveHomePackages()
+        if (isHome) {
+            if (cfg.showAppIconOnLaunch && cfg.showIconOnHome) {
+                showRearAppIcon(latestPkg, cfg.appIconDurationSec, isHome = true)
+            }
+            return
         }
-        if (!shouldWake) return
 
-        val label = resolveAppLabel(latestPkg)
-        wakeRearScreen("Mở $label")
+        val matchesFilter = cfg.appWakeMode == AppWakeMode.ANY_APP ||
+            latestPkg in cfg.appWakePackages
+        if (!matchesFilter) return
+
+        if (cfg.showAppIconOnLaunch) {
+            showRearAppIcon(latestPkg, cfg.appIconDurationSec, isHome = false)
+        } else if (cfg.wakeOnAppLaunch) {
+            val label = resolveAppLabel(latestPkg)
+            wakeRearScreen("Mở $label")
+        }
     }
 
-    private fun resolveIgnoredPackages(): Set<String> {
-        val ignored = baseIgnoredPackages.toMutableSet()
-        ignored += appContext.packageName
+    private fun resolveHomePackages(): Set<String> {
+        val homes = baseHomePackages.toMutableSet()
         try {
             val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             val resolved = appContext.packageManager.resolveActivity(
                 homeIntent,
                 PackageManager.MATCH_DEFAULT_ONLY
             )
-            resolved?.activityInfo?.packageName?.let { ignored += it }
+            resolved?.activityInfo?.packageName?.let { homes += it }
         } catch (_: Exception) {
         }
-        return ignored
+        return homes
     }
 
     private fun resolveAppLabel(packageName: String): String {

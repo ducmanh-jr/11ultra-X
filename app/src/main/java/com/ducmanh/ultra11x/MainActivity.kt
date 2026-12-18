@@ -155,6 +155,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRefresh = {
                                     RearDisplayEngine.refreshStatus(probeRoot = true)
+                                },
+                                onTestAppIcon = {
+                                    RearDisplayEngine.testAppIconPreview()
                                 }
                             )
                             else -> PermissionHubScreen(

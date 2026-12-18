@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Visibility
@@ -61,7 +62,8 @@ import com.ducmanh.ultra11x.ui.components.SettingsSection
 fun SettingsScreen(
     onWakeRearNow: () -> Unit,
     onSelectTimeout: (Int) -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onTestAppIcon: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -231,7 +233,75 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Stock Rear Screen Timeout
+        // 2. Show App Icon on Rear Display (First Feature Section)
+        item {
+            SettingsSection(title = "HIỆN ICON ỨNG DỤNG MÀN PHỤ") {
+                SettingSwitchRow(
+                    icon = Icons.Outlined.Apps,
+                    title = "Hiện icon ứng dụng khi mở",
+                    subtitle = "Hiện icon app đang mở ở mặt sau vài giây rồi tự ẩn (vẫn hiện khi về màn chính hoặc đổi app khác)",
+                    checked = config.showAppIconOnLaunch,
+                    onCheckedChange = { enabled ->
+                        RearHubRepository.updateConfig { it.copy(showAppIconOnLaunch = enabled) }
+                    }
+                )
+                if (config.showAppIconOnLaunch && !hasUsageAccess) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Cần bật quyền Truy cập dữ liệu sử dụng để nhận biết khi bạn mở hoặc đổi ứng dụng.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFEA580C)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { PermissionNavigator.openUsageAccess(context) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Mở quyền Truy cập dữ liệu sử dụng")
+                    }
+                }
+                if (config.showAppIconOnLaunch) {
+                    SettingsDivider()
+                    Text(
+                        text = "Thời gian hiện icon",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF475569)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PillSelector(
+                        options = listOf(
+                            3 to "3 giây",
+                            5 to "5 giây",
+                            8 to "8 giây"
+                        ),
+                        selected = config.appIconDurationSec,
+                        onSelect = { sec ->
+                            RearHubRepository.updateConfig { it.copy(appIconDurationSec = sec) }
+                        }
+                    )
+                    SettingsDivider()
+                    SettingSwitchRow(
+                        icon = Icons.Outlined.Home,
+                        title = "Hiện cả khi về màn hình chính",
+                        subtitle = "Thoát ra màn hình chính cũng sáng icon và cho phép kích hoạt lại khi mở lại app cũ",
+                        checked = config.showIconOnHome,
+                        onCheckedChange = { enabled ->
+                            RearHubRepository.updateConfig { it.copy(showIconOnHome = enabled) }
+                        }
+                    )
+                    SettingsDivider()
+                    OutlinedButton(
+                        onClick = onTestAppIcon,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Thử hiện icon ngay (${config.appIconDurationSec}s)")
+                    }
+                }
+            }
+        }
+
+        // 3. Stock Rear Screen Timeout
         item {
             SettingsSection(title = "THỜI GIAN SÁNG MÀN HÌNH PHỤ") {
                 Row(verticalAlignment = Alignment.CenterVertically) {

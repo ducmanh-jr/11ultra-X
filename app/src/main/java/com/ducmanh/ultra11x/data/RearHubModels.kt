@@ -15,6 +15,9 @@ data class DetectedDisplayInfo(
 )
 
 data class RearHubConfig(
+    val showAppIconOnLaunch: Boolean = true,
+    val appIconDurationSec: Int = 5, // 3, 5, 8
+    val showIconOnHome: Boolean = true,
     val timeoutSeconds: Int = 60, // 30, 60, 120, 300, 0 = Luôn sáng
     val keepAwakeEnforced: Boolean = true,
     val wakeOnAppLaunch: Boolean = false,
