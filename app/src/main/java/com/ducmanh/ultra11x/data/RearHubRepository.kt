@@ -1,8 +1,11 @@
 package com.ducmanh.ultra11x.data
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -27,6 +30,9 @@ object RearHubRepository {
 
     private val _statusLog = MutableStateFlow("Sẵn sàng điều khiển màn hình phụ mặc định Xiaomi.")
     val statusLog: StateFlow<String> = _statusLog.asStateFlow()
+
+    private val _dismissIconEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val dismissIconEvents: SharedFlow<Unit> = _dismissIconEvents.asSharedFlow()
 
     fun init(context: Context) {
         if (prefs == null) {
@@ -62,5 +68,9 @@ object RearHubRepository {
 
     fun setStatusLog(message: String) {
         _statusLog.value = message
+    }
+
+    fun requestDismissIcon() {
+        _dismissIconEvents.tryEmit(Unit)
     }
 }

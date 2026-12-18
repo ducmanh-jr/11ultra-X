@@ -52,7 +52,7 @@
             android:resizeableActivity="true"
             android:showWhenLocked="true"
             android:taskAffinity="com.ducmanh.ultra11x.rear_icon"
-            android:theme="@style/Theme.Ultra11X">
+            android:theme="@style/Theme.RearIcon">
             <meta-data
                 android:name="miui.rear.policy"
                 android:value="1" />

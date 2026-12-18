@@ -441,9 +441,7 @@ object RearDisplayEngine {
 
         val isHome = latestPkg in resolveHomePackages()
         if (isHome) {
-            if (cfg.showAppIconOnLaunch && cfg.showIconOnHome) {
-                showRearAppIcon(latestPkg, cfg.appIconDurationSec, isHome = true)
-            }
+            RearHubRepository.requestDismissIcon()
             return
         }
 

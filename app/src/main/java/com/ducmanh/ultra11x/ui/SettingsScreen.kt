@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Visibility
@@ -239,7 +238,7 @@ fun SettingsScreen(
                 SettingSwitchRow(
                     icon = Icons.Outlined.Apps,
                     title = "Hiện icon ứng dụng khi mở",
-                    subtitle = "Hiện icon app đang mở ở mặt sau vài giây rồi tự ẩn (vẫn hiện khi về màn chính hoặc đổi app khác)",
+                    subtitle = "Chỉ hiện icon ứng dụng đang mở ở mặt sau trong vài giây rồi tự ẩn (không hiện khi về màn hình chính)",
                     checked = config.showAppIconOnLaunch,
                     onCheckedChange = { enabled ->
                         RearHubRepository.updateConfig { it.copy(showAppIconOnLaunch = enabled) }
@@ -278,16 +277,6 @@ fun SettingsScreen(
                         selected = config.appIconDurationSec,
                         onSelect = { sec ->
                             RearHubRepository.updateConfig { it.copy(appIconDurationSec = sec) }
-                        }
-                    )
-                    SettingsDivider()
-                    SettingSwitchRow(
-                        icon = Icons.Outlined.Home,
-                        title = "Hiện cả khi về màn hình chính",
-                        subtitle = "Thoát ra màn hình chính cũng sáng icon và cho phép kích hoạt lại khi mở lại app cũ",
-                        checked = config.showIconOnHome,
-                        onCheckedChange = { enabled ->
-                            RearHubRepository.updateConfig { it.copy(showIconOnHome = enabled) }
                         }
                     )
                     SettingsDivider()
