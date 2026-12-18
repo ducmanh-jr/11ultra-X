@@ -25,6 +25,15 @@ object RearHubRepository {
     private val _presentationAttached = MutableStateFlow(false)
     val presentationAttached: StateFlow<Boolean> = _presentationAttached.asStateFlow()
 
+    private val _panelActive = MutableStateFlow(false)
+    val panelActive: StateFlow<Boolean> = _panelActive.asStateFlow()
+
+    private val _userInteractionTick = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    val userInteractionTick: SharedFlow<Unit> = _userInteractionTick.asSharedFlow()
+
+    private val _torchToggleEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    val torchToggleEvents: SharedFlow<Unit> = _torchToggleEvents.asSharedFlow()
+
     private val _batteryState = MutableStateFlow(RearBatteryState())
     val batteryState: StateFlow<RearBatteryState> = _batteryState.asStateFlow()
 
@@ -104,6 +113,18 @@ object RearHubRepository {
 
     fun setPresentationAttached(attached: Boolean) {
         _presentationAttached.value = attached
+    }
+
+    fun setPanelActive(active: Boolean) {
+        _panelActive.value = active
+    }
+
+    fun notifyUserInteraction() {
+        _userInteractionTick.tryEmit(Unit)
+    }
+
+    fun requestToggleTorch() {
+        _torchToggleEvents.tryEmit(Unit)
     }
 
     fun setBatteryState(state: RearBatteryState) {

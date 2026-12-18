@@ -194,7 +194,7 @@ fun SettingsScreen(
                                     serviceRunning -> Color(0xFFD97706)
                                     else -> Color(0xFF64748B)
                                 },
-                                maxLines = 2,
+                                maxLines = 4,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

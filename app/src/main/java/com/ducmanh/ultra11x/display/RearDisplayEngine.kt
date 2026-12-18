@@ -1,6 +1,6 @@
 package com.ducmanh.ultra11x.display
 
-import android.app.Activity
+import android.app.ActivityOptions
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.BroadcastReceiver
@@ -13,12 +13,9 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
 import android.os.PowerManager
-import android.provider.Settings
 import android.view.Display
-import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import com.ducmanh.ultra11x.data.RearAlert
-import com.ducmanh.ultra11x.data.RearBatteryState
 import com.ducmanh.ultra11x.data.RearHubConfig
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.data.RearPage
@@ -29,7 +26,6 @@ import com.ducmanh.ultra11x.service.RearToolsController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Locale
@@ -38,7 +34,7 @@ import kotlin.math.sqrt
 class RearDisplayEngine(
     private val context: Context,
     private val scope: CoroutineScope
-) : RearSubscreenPresentation.Callbacks {
+) {
 
     private val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -47,21 +43,19 @@ class RearDisplayEngine(
         context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
     private val toolsController = RearToolsController(context.applicationContext)
 
-    private var presentation: RearSubscreenPresentation? = null
     private var attachedDisplayId: Int? = null
     private var isRunning = false
     private var isSleepingByTimeout = false
 
     private var timeoutJob: Job? = null
     private var tickerJob: Job? = null
-    private var renderJob: Job? = null
+    private var configCollectJob: Job? = null
     private var wakeCollectJob: Job? = null
+    private var interactionCollectJob: Job? = null
+    private var torchCollectJob: Job? = null
     private var appPollJob: Job? = null
     private var alertClearJob: Job? = null
-    private val extraCollectJobs = mutableListOf<Job>()
 
-    private var burnInShiftX = 0f
-    private var burnInShiftY = 0f
     private var lastObservedTimeoutSec: Int? = null
     private var lastObservedDisplayOverride: Int? = null
 
@@ -80,15 +74,28 @@ class RearDisplayEngine(
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = refreshDisplaysAndAttach()
+
         override fun onDisplayRemoved(displayId: Int) {
             if (displayId == attachedDisplayId) {
-                detachPresentation()
+                attachedDisplayId = null
+                RearHubRepository.setPanelActive(false)
+                RearHubRepository.setPresentationAttached(false)
             }
             RearHubRepository.setDisplays(RearDisplayInspector.listDisplays(context))
         }
 
         override fun onDisplayChanged(displayId: Int) {
             RearHubRepository.setDisplays(RearDisplayInspector.listDisplays(context))
+            if (isRunning && !isSleepingByTimeout && displayId != Display.DEFAULT_DISPLAY) {
+                val d = displayManager.getDisplay(displayId)
+                if (d != null &&
+                    d.state == Display.STATE_ON &&
+                    RearHubRepository.panelActive.value &&
+                    !RearHubRepository.presentationAttached.value
+                ) {
+                    refreshDisplaysAndAttach()
+                }
+            }
         }
     }
 
@@ -160,15 +167,17 @@ class RearDisplayEngine(
         isRunning = false
         timeoutJob?.cancel()
         tickerJob?.cancel()
-        renderJob?.cancel()
+        configCollectJob?.cancel()
         wakeCollectJob?.cancel()
+        interactionCollectJob?.cancel()
+        torchCollectJob?.cancel()
         appPollJob?.cancel()
         appPollJob = null
         alertClearJob?.cancel()
-        extraCollectJobs.forEach { it.cancel() }
-        extraCollectJobs.clear()
         unregisterSensors()
-        detachPresentation()
+        attachedDisplayId = null
+        RearHubRepository.setPanelActive(false)
+        RearHubRepository.setPresentationAttached(false)
         try {
             displayManager.unregisterDisplayListener(displayListener)
         } catch (_: Exception) {
@@ -198,7 +207,9 @@ class RearDisplayEngine(
     fun sleep() {
         timeoutJob?.cancel()
         isSleepingByTimeout = true
-        detachPresentation()
+        attachedDisplayId = null
+        RearHubRepository.setPanelActive(false)
+        RearHubRepository.setPresentationAttached(false)
         RearHubRepository.setActivePage(RearHubRepository.config.value.selectedPage)
         RearHubRepository.setStatusLog("Đã trả màn hình phụ về mặc định Xiaomi.")
     }
@@ -216,17 +227,20 @@ class RearDisplayEngine(
             }
         }
 
-        renderJob = scope.launch {
-            combine(
-                RearHubRepository.config,
-                RearHubRepository.activePage,
-                RearHubRepository.batteryState,
-                RearHubRepository.torchEnabled,
-                RearHubRepository.alert
-            ) { config, page, battery, torch, alert ->
-                CoreSnap(config, page, battery, torch, alert)
-            }.collect { snap ->
-                val cfg = snap.config
+        interactionCollectJob = scope.launch {
+            RearHubRepository.userInteractionTick.collect {
+                scheduleTimeoutReset()
+            }
+        }
+
+        torchCollectJob = scope.launch {
+            RearHubRepository.torchToggleEvents.collect {
+                toolsController.toggleTorch()
+            }
+        }
+
+        configCollectJob = scope.launch {
+            RearHubRepository.config.collect { cfg ->
                 if (cfg.timeoutSeconds != lastObservedTimeoutSec) {
                     lastObservedTimeoutSec = cfg.timeoutSeconds
                     if (isSleepingByTimeout && cfg.timeoutSeconds == 0) {
@@ -240,26 +254,16 @@ class RearDisplayEngine(
                     refreshDisplaysAndAttach()
                 }
                 evaluateSensorsAndPollers(cfg)
-                renderCurrentSnapshot()
             }
         }
     }
 
     private fun startTicker() {
         tickerJob = scope.launch {
-            var tick = 0
             while (true) {
-                delay(1000L)
-                tick++
-                if (tick % 45 == 0) {
-                    burnInShiftX = listOf(-3f, 0f, 3f, 0f)[(tick / 45) % 4]
-                    burnInShiftY = listOf(0f, -3f, 0f, 3f)[(tick / 45) % 4]
-                }
-                if (tick % 10 == 0) {
-                    toolsController.refreshBattery()
-                    evaluateBatteryAlerts()
-                }
-                renderCurrentSnapshot()
+                delay(10_000L)
+                toolsController.refreshBattery()
+                evaluateBatteryAlerts()
             }
         }
     }
@@ -453,74 +457,48 @@ class RearDisplayEngine(
         RearHubRepository.setDisplays(list)
         if (isSleepingByTimeout) return
 
-        if (context !is Activity && !Settings.canDrawOverlays(context)) {
-            detachPresentation()
-            RearHubRepository.setStatusLog("Thiếu quyền Hiện trên ứng dụng khác")
-            return
-        }
-
         val overrideId = RearHubRepository.config.value.targetDisplayIdOverride
         val target = RearDisplayInspector.findTargetRearDisplay(context, overrideId)
         if (target == null) {
-            detachPresentation()
-            RearHubRepository.setStatusLog("Chưa thấy displayId phụ từ DisplayManager. Đang chờ...")
+            attachedDisplayId = null
+            RearHubRepository.setPanelActive(false)
+            RearHubRepository.setPresentationAttached(false)
+            RearHubRepository.setStatusLog("Chưa thấy displayId phụ từ DisplayManager.")
             return
         }
-        if (attachedDisplayId == target.displayId && presentation?.isShowing == true) {
-            return
-        }
-        attachPresentation(target)
+
+        RearHubRepository.setPanelActive(true)
+        launchRearPanel(target)
     }
 
-    private fun attachPresentation(display: Display) {
-        detachPresentation()
+    private fun launchRearPanel(target: Display) {
+        val intent = Intent(context, RearPanelActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+            putExtra(RearPanelActivity.EXTRA_EXPECTED_DISPLAY_ID, target.displayId)
+        }
+        val options = ActivityOptions.makeBasic().apply {
+            launchDisplayId = target.displayId
+        }
         try {
-            val pres = if (context is Activity) {
-                RearSubscreenPresentation(context, display, this)
-            } else {
-                val dctx = context.createDisplayContext(display)
-                val wctx = dctx.createWindowContext(
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                    null
+            context.startActivity(intent, options.toBundle())
+            attachedDisplayId = target.displayId
+            if (target.state == Display.STATE_OFF) {
+                RearHubRepository.setStatusLog(
+                    "Đã gửi lên displayId=${target.displayId} (màn phụ đang OFF — hãy chạm đúp 2 lần vào mặt lưng để bật sáng)"
                 )
-                RearSubscreenPresentation(wctx, display, this)
+            } else {
+                RearHubRepository.setStatusLog(
+                    "Đã bật tiện ích trên displayId=${target.displayId} (${target.mode.physicalWidth}×${target.mode.physicalHeight})"
+                )
             }
-            pres.show()
-            presentation = pres
-            attachedDisplayId = display.displayId
-            RearHubRepository.setPresentationAttached(true)
-            RearHubRepository.setStatusLog(
-                "Đã gắn lên displayId=${display.displayId} (${display.mode.physicalWidth}×${display.mode.physicalHeight})"
-            )
-            renderCurrentSnapshot()
         } catch (e: Exception) {
+            attachedDisplayId = null
+            RearHubRepository.setPanelActive(false)
             RearHubRepository.setPresentationAttached(false)
             RearHubRepository.setStatusLog(
-                "Lỗi gắn displayId=${display.displayId}: ${e.javaClass.simpleName} - ${e.message}"
+                "Lỗi mở displayId=${target.displayId}: ${e.javaClass.simpleName}: ${e.message}"
             )
         }
-    }
-
-    private fun detachPresentation() {
-        try {
-            presentation?.dismiss()
-        } catch (_: Exception) {
-        }
-        presentation = null
-        attachedDisplayId = null
-        RearHubRepository.setPresentationAttached(false)
-    }
-
-    private fun renderCurrentSnapshot() {
-        presentation?.render(
-            config = RearHubRepository.config.value,
-            page = RearHubRepository.activePage.value,
-            battery = RearHubRepository.batteryState.value,
-            torchOn = RearHubRepository.torchEnabled.value,
-            alert = RearHubRepository.alert.value,
-            shiftX = burnInShiftX,
-            shiftY = burnInShiftY
-        )
     }
 
     private fun scheduleTimeoutReset() {
@@ -545,18 +523,4 @@ class RearDisplayEngine(
             else -> false
         }
     }
-
-    override fun onSwipeNextPage() = RearHubRepository.nextPage()
-    override fun onSwipePrevPage() = RearHubRepository.prevPage()
-    override fun onToggleTorch() = toolsController.toggleTorch()
-    override fun onCycleFillLightTone() = RearHubRepository.cycleFillLightTone()
-    override fun onUserInteractionWake() = scheduleTimeoutReset()
-
-    private data class CoreSnap(
-        val config: RearHubConfig,
-        val page: RearPage,
-        val battery: RearBatteryState,
-        val torch: Boolean,
-        val alert: RearAlert?
-    )
 }

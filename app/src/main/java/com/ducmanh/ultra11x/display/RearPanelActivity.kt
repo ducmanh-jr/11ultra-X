@@ -1,14 +1,11 @@
 package com.ducmanh.ultra11x.display
 
 import android.annotation.SuppressLint
-import android.app.Presentation
-import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.provider.Settings
 import android.text.TextUtils
 import android.view.Display
 import android.view.GestureDetector
@@ -20,31 +17,34 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import com.ducmanh.ultra11x.data.RearAlert
 import com.ducmanh.ultra11x.data.RearBatteryState
 import com.ducmanh.ultra11x.data.RearHubConfig
+import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.data.RearPage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 
 /**
- * Add-on light Presentation projected onto the Mi 11 Ultra 126x294 rear display.
- * Only provides features missing from the stock Xiaomi subscreen (Energy, QR, Fill Light).
+ * Dedicated Activity launched directly onto the Mi 11 Ultra 126x294 rear display.
+ * Avoids anchoring a Dialog/Presentation to MainActivity (displayId=0) and never
+ * alters window.attributes.screenBrightness.
  */
 @SuppressLint("SetTextI18n")
-class RearSubscreenPresentation(
-    outerContext: Context,
-    display: Display,
-    private val callbacks: Callbacks
-) : Presentation(outerContext, display) {
+class RearPanelActivity : ComponentActivity() {
 
-    interface Callbacks {
-        fun onSwipeNextPage()
-        fun onSwipePrevPage()
-        fun onToggleTorch()
-        fun onCycleFillLightTone()
-        fun onUserInteractionWake()
+    companion object {
+        const val EXTRA_EXPECTED_DISPLAY_ID = "expected_display_id"
     }
+
+    private var actualDisplayId: Int = Display.DEFAULT_DISPLAY
+    private var rejectedDefaultDisplay = false
+    private lateinit var gestureDetector: GestureDetector
 
     private lateinit var rootContainer: FrameLayout
     private lateinit var contentColumn: LinearLayout
@@ -70,26 +70,31 @@ class RearSubscreenPresentation(
     private var lastDotsPage: RearPage? = null
     private var lastDotsAccent: Int? = null
     private var lastQrImagePath: String? = "__INIT__"
-    private var lastBrightnessFillMode: Boolean? = null
+    private var shiftX = 0f
+    private var shiftY = 0f
 
-    @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RearHubRepository.init(applicationContext)
 
-        window?.apply {
-            if (Settings.canDrawOverlays(context)) {
-                setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-            }
-            @Suppress("DEPRECATION")
-            addFlags(
-                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+        actualDisplayId = display?.displayId ?: Display.DEFAULT_DISPLAY
+        if (actualDisplayId == Display.DEFAULT_DISPLAY) {
+            rejectedDefaultDisplay = true
+            RearHubRepository.setPanelActive(false)
+            RearHubRepository.setPresentationAttached(false)
+            RearHubRepository.setStatusLog(
+                "HyperOS đưa cửa sổ về màn chính (displayId=0) thay vì màn phụ — đã tự đóng để không che màn chính."
             )
+            finish()
+            return
         }
 
-        val gestureDetector = GestureDetector(
-            context,
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        gestureDetector = GestureDetector(
+            this,
             object : GestureDetector.SimpleOnGestureListener() {
                 override fun onFling(
                     e1: MotionEvent?,
@@ -100,8 +105,12 @@ class RearSubscreenPresentation(
                     val dx = e2.x - (e1?.x ?: e2.x)
                     val dy = e2.y - (e1?.y ?: e2.y)
                     if (abs(dx) > abs(dy) && abs(dx) > 20f) {
-                        if (dx < 0) callbacks.onSwipeNextPage() else callbacks.onSwipePrevPage()
-                        callbacks.onUserInteractionWake()
+                        if (dx < 0) {
+                            RearHubRepository.nextPage()
+                        } else {
+                            RearHubRepository.prevPage()
+                        }
+                        RearHubRepository.notifyUserInteraction()
                         return true
                     }
                     return false
@@ -109,22 +118,59 @@ class RearSubscreenPresentation(
             }
         )
 
-        rootContainer = FrameLayout(context).apply {
+        buildContentView()
+        observeState()
+        startBurnInTicker()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (::gestureDetector.isInitialized) {
+            gestureDetector.onTouchEvent(ev)
+        }
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_UP) {
+            RearHubRepository.notifyUserInteraction()
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (rejectedDefaultDisplay) return
+        val currentDisplayId = display?.displayId ?: Display.DEFAULT_DISPLAY
+        if (currentDisplayId == Display.DEFAULT_DISPLAY) {
+            rejectedDefaultDisplay = true
+            RearHubRepository.setPanelActive(false)
+            RearHubRepository.setPresentationAttached(false)
+            RearHubRepository.setStatusLog(
+                "HyperOS đưa cửa sổ về màn chính (displayId=0) thay vì màn phụ — đã tự đóng để không che màn chính."
+            )
+            finish()
+            return
+        }
+        actualDisplayId = currentDisplayId
+        RearHubRepository.setPresentationAttached(true)
+        RearHubRepository.setStatusLog("Đang hiển thị trên displayId=$actualDisplayId")
+    }
+
+    override fun onDestroy() {
+        if (!isChangingConfigurations) {
+            RearHubRepository.setPresentationAttached(false)
+        }
+        super.onDestroy()
+    }
+
+    private fun buildContentView() {
+        rootContainer = FrameLayout(this).apply {
             setBackgroundColor(Color.WHITE)
-            setOnTouchListener { _, event ->
-                callbacks.onUserInteractionWake()
-                gestureDetector.onTouchEvent(event)
-                false
-            }
         }
 
-        contentColumn = LinearLayout(context).apply {
+        contentColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(8, 8, 8, 8)
         }
 
-        alertBannerText = TextView(context).apply {
+        alertBannerText = TextView(this).apply {
             textSize = 9f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -145,13 +191,13 @@ class RearSubscreenPresentation(
             ).apply { bottomMargin = 4 }
         )
 
-        pageIndicatorRow = LinearLayout(context).apply {
+        pageIndicatorRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 6)
         }
         repeat(RearPage.entries.size) {
-            val dot = View(context).apply {
+            val dot = View(this).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(0xFFCBD5E1.toInt())
@@ -182,25 +228,31 @@ class RearSubscreenPresentation(
         contentColumn.addView(qrContainer, matchWeightParams())
         contentColumn.addView(fillLightContainer, matchWeightParams())
 
-        val navRow = LinearLayout(context).apply {
+        val navRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(0, 4, 0, 0)
         }
         val prevNav = createPillButton("◀", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
-            callbacks.onSwipePrevPage()
-            callbacks.onUserInteractionWake()
+            RearHubRepository.prevPage()
+            RearHubRepository.notifyUserInteraction()
         }
         val nextNav = createPillButton("▶", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
-            callbacks.onSwipeNextPage()
-            callbacks.onUserInteractionWake()
+            RearHubRepository.nextPage()
+            RearHubRepository.notifyUserInteraction()
         }
-        navRow.addView(prevNav, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            marginEnd = 4
-        })
-        navRow.addView(nextNav, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            marginStart = 4
-        })
+        navRow.addView(
+            prevNav,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = 4
+            }
+        )
+        navRow.addView(
+            nextNav,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = 4
+            }
+        )
         contentColumn.addView(
             navRow,
             LinearLayout.LayoutParams(
@@ -221,33 +273,30 @@ class RearSubscreenPresentation(
     }
 
     private fun buildEnergyPage() {
-        energyContainer = LinearLayout(context).apply {
+        energyContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
-        energyRingView = EnergyRingView(context)
-        energyWattTempText = TextView(context).apply {
+        energyRingView = EnergyRingView(this)
+        energyWattTempText = TextView(this).apply {
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(0xFF0F172A.toInt())
             gravity = Gravity.CENTER
             setPadding(0, 6, 0, 2)
         }
-        energyStatusText = TextView(context).apply {
+        energyStatusText = TextView(this).apply {
             textSize = 10f
             setTextColor(0xFF64748B.toInt())
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 8)
         }
         energyTorchBtn = createPillButton("Đèn pin", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
-            callbacks.onToggleTorch()
-            callbacks.onUserInteractionWake()
+            RearHubRepository.requestToggleTorch()
+            RearHubRepository.notifyUserInteraction()
         }
 
-        energyContainer.addView(
-            energyRingView,
-            LinearLayout.LayoutParams(92, 92)
-        )
+        energyContainer.addView(energyRingView, LinearLayout.LayoutParams(92, 92))
         energyContainer.addView(energyWattTempText)
         energyContainer.addView(energyStatusText)
         energyContainer.addView(
@@ -260,17 +309,17 @@ class RearSubscreenPresentation(
     }
 
     private fun buildQrPage() {
-        qrContainer = LinearLayout(context).apply {
+        qrContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.WHITE)
         }
-        qrImageView = ImageView(context).apply {
+        qrImageView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.WHITE)
             setPadding(4, 4, 4, 4)
         }
-        qrCaptionText = TextView(context).apply {
+        qrCaptionText = TextView(this).apply {
             textSize = 9f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(0xFF475569.toInt())
@@ -289,11 +338,11 @@ class RearSubscreenPresentation(
     }
 
     private fun buildFillLightPage() {
-        fillLightContainer = LinearLayout(context).apply {
+        fillLightContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
-        fillLightTitleText = TextView(context).apply {
+        fillLightTitleText = TextView(this).apply {
             text = "ĐÈN TRỢ SÁNG"
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
@@ -302,12 +351,12 @@ class RearSubscreenPresentation(
             setPadding(0, 0, 0, 14)
         }
         fillLightToneBtn = createPillButton("Tông: Trắng", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
-            callbacks.onCycleFillLightTone()
-            callbacks.onUserInteractionWake()
+            RearHubRepository.cycleFillLightTone()
+            RearHubRepository.notifyUserInteraction()
         }
         fillLightFlashBtn = createPillButton("Đèn Flash: TẮT", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
-            callbacks.onToggleTorch()
-            callbacks.onUserInteractionWake()
+            RearHubRepository.requestToggleTorch()
+            RearHubRepository.notifyUserInteraction()
         }
 
         fillLightContainer.addView(fillLightTitleText)
@@ -327,23 +376,74 @@ class RearSubscreenPresentation(
         )
     }
 
-    fun render(
+    private fun observeState() {
+        lifecycleScope.launch {
+            RearHubRepository.panelActive.collect { active ->
+                if (!active) {
+                    finish()
+                }
+            }
+        }
+
+        lifecycleScope.launch {
+            combine(
+                RearHubRepository.config,
+                RearHubRepository.activePage,
+                RearHubRepository.batteryState,
+                RearHubRepository.torchEnabled,
+                RearHubRepository.alert
+            ) { config, page, battery, torch, alert ->
+                PanelSnapshot(config, page, battery, torch, alert)
+            }.collect { snap ->
+                render(
+                    config = snap.config,
+                    page = snap.page,
+                    battery = snap.battery,
+                    torchOn = snap.torch,
+                    alert = snap.alert
+                )
+            }
+        }
+    }
+
+    private fun startBurnInTicker() {
+        lifecycleScope.launch {
+            var tick = 0
+            while (true) {
+                delay(1000L)
+                tick++
+                if (tick % 45 == 0) {
+                    shiftX = listOf(-3f, 0f, 3f, 0f)[(tick / 45) % 4]
+                    shiftY = listOf(0f, -3f, 0f, 3f)[(tick / 45) % 4]
+                    applyPixelShift(
+                        RearHubRepository.config.value,
+                        RearHubRepository.activePage.value
+                    )
+                }
+            }
+        }
+    }
+
+    private fun applyPixelShift(config: RearHubConfig, page: RearPage) {
+        if (!::contentColumn.isInitialized) return
+        val enabled = config.burnInProtection && page != RearPage.FILL_LIGHT
+        contentColumn.translationX = if (enabled) shiftX else 0f
+        contentColumn.translationY = if (enabled) shiftY else 0f
+    }
+
+    private fun render(
         config: RearHubConfig,
         page: RearPage,
         battery: RearBatteryState,
         torchOn: Boolean,
-        alert: RearAlert?,
-        shiftX: Float,
-        shiftY: Float
+        alert: RearAlert?
     ) {
         if (!::rootContainer.isInitialized) return
 
         val accent = config.accentColorHex.toInt()
         val isFillLight = page == RearPage.FILL_LIGHT
-        contentColumn.translationX = if (config.burnInProtection && !isFillLight) shiftX else 0f
-        contentColumn.translationY = if (config.burnInProtection && !isFillLight) shiftY else 0f
+        applyPixelShift(config, page)
 
-        updateFillLightBrightness(isFillLight)
         rootContainer.setBackgroundColor(
             if (isFillLight) {
                 when (config.fillLightTone) {
@@ -411,19 +511,6 @@ class RearSubscreenPresentation(
         fillLightFlashBtn.setTextColor(if (torchOn) 0xFFB45309.toInt() else 0xFF0F172A.toInt())
     }
 
-    private fun updateFillLightBrightness(fillLight: Boolean) {
-        if (lastBrightnessFillMode == fillLight) return
-        lastBrightnessFillMode = fillLight
-        val win = window ?: return
-        val lp = win.attributes
-        lp.screenBrightness = if (fillLight) {
-            1.0f
-        } else {
-            WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        }
-        win.attributes = lp
-    }
-
     private fun applyQrIfChanged(path: String?) {
         if (lastQrImagePath == path) return
         lastQrImagePath = path
@@ -474,7 +561,7 @@ class RearSubscreenPresentation(
         textColor: Int,
         onClick: () -> Unit
     ): TextView {
-        return TextView(context).apply {
+        return TextView(this).apply {
             text = label
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
@@ -493,5 +580,13 @@ class RearSubscreenPresentation(
         LinearLayout.LayoutParams.MATCH_PARENT,
         0,
         1f
+    )
+
+    private data class PanelSnapshot(
+        val config: RearHubConfig,
+        val page: RearPage,
+        val battery: RearBatteryState,
+        val torch: Boolean,
+        val alert: RearAlert?
     )
 }
