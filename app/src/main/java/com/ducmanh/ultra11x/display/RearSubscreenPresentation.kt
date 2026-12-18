@@ -3,6 +3,7 @@ package com.ducmanh.ultra11x.display
 import android.annotation.SuppressLint
 import android.app.Presentation
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -16,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.ducmanh.ultra11x.data.RearBatteryState
@@ -52,6 +54,8 @@ class RearSubscreenPresentation(
     }
 
     private lateinit var rootContainer: FrameLayout
+    private lateinit var bgImageView: ImageView
+    private lateinit var bgScrimView: View
     private lateinit var contentColumn: LinearLayout
     private lateinit var pageIndicatorRow: LinearLayout
     private val dotViews = mutableListOf<View>()
@@ -83,6 +87,7 @@ class RearSubscreenPresentation(
     private var lastDotsPage: RearPage? = null
     private var lastDotsAccent: Int? = null
     private var lastLandscapeMode: Boolean? = null
+    private var lastBgImagePath: String? = "__INIT__"
 
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val dateFormat = SimpleDateFormat("EEE dd/MM", Locale.getDefault())
@@ -132,6 +137,29 @@ class RearSubscreenPresentation(
                 false
             }
         }
+
+        bgImageView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+        }
+        bgScrimView = View(context).apply {
+            setBackgroundColor(0xB8FFFFFF.toInt())
+            visibility = View.GONE
+        }
+        rootContainer.addView(
+            bgImageView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        rootContainer.addView(
+            bgScrimView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
 
         contentColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -426,6 +454,7 @@ class RearSubscreenPresentation(
         if (!::rootContainer.isInitialized) return
 
         val accent = config.accentColorHex.toInt()
+        applyBackgroundIfChanged(config.bgImagePath)
         contentColumn.translationX = if (config.burnInProtection) shiftX else 0f
         contentColumn.translationY = if (config.burnInProtection) shiftY else 0f
         applyOrientationIfChanged(config.landscapeMode)
@@ -481,6 +510,30 @@ class RearSubscreenPresentation(
         val secs = pomodoroSec % 60
         val prefix = if (pomodoroRunning) "⏳ " else "▶ "
         toolsPomodoroBtn.text = String.format(Locale.US, "%s%02d:%02d", prefix, mins, secs)
+    }
+
+    private fun applyBackgroundIfChanged(path: String?) {
+        if (lastBgImagePath == path) return
+        lastBgImagePath = path
+        if (path.isNullOrBlank()) {
+            bgImageView.setImageDrawable(null)
+            bgImageView.visibility = View.GONE
+            bgScrimView.visibility = View.GONE
+            return
+        }
+        val bmp = try {
+            BitmapFactory.decodeFile(path)
+        } catch (_: Exception) {
+            null
+        }
+        if (bmp != null) {
+            bgImageView.setImageBitmap(bmp)
+            bgImageView.visibility = View.VISIBLE
+            bgScrimView.visibility = View.VISIBLE
+        } else {
+            bgImageView.visibility = View.GONE
+            bgScrimView.visibility = View.GONE
+        }
     }
 
     private fun applyOrientationIfChanged(landscape: Boolean) {

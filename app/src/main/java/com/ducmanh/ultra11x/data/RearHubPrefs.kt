@@ -23,6 +23,7 @@ class RearHubPrefs(context: Context) {
             burnInProtection = prefs.getBoolean(KEY_BURN_IN, true),
             customAodTagline = prefs.getString(KEY_TAGLINE, "11ultra-X") ?: "11ultra-X",
             accentColorHex = prefs.getLong(KEY_ACCENT, 0xFF0284C7L),
+            bgImagePath = prefs.getString(KEY_BG_IMAGE, null),
             allowAllNotificationApps = prefs.getBoolean(KEY_ALLOW_ALL_NOTIF, true),
             allowedPackages = prefs.getStringSet(KEY_ALLOWED_PKGS, emptySet()) ?: emptySet(),
             targetDisplayIdOverride = overrideId,
@@ -40,6 +41,11 @@ class RearHubPrefs(context: Context) {
             putBoolean(KEY_BURN_IN, config.burnInProtection)
             putString(KEY_TAGLINE, config.customAodTagline)
             putLong(KEY_ACCENT, config.accentColorHex)
+            if (config.bgImagePath != null) {
+                putString(KEY_BG_IMAGE, config.bgImagePath)
+            } else {
+                remove(KEY_BG_IMAGE)
+            }
             putBoolean(KEY_ALLOW_ALL_NOTIF, config.allowAllNotificationApps)
             putStringSet(KEY_ALLOWED_PKGS, config.allowedPackages)
             if (config.targetDisplayIdOverride != null) {
@@ -60,6 +66,7 @@ class RearHubPrefs(context: Context) {
         const val KEY_BURN_IN = "burn_in_protection"
         const val KEY_TAGLINE = "custom_tagline"
         const val KEY_ACCENT = "accent_color"
+        const val KEY_BG_IMAGE = "bg_image_path"
         const val KEY_ALLOW_ALL_NOTIF = "allow_all_notif"
         const val KEY_ALLOWED_PKGS = "allowed_pkgs"
         const val KEY_DISPLAY_OVERRIDE = "display_override"

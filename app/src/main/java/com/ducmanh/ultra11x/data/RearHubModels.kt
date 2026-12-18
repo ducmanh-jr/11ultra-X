@@ -46,6 +46,7 @@ data class RearHubConfig(
     val burnInProtection: Boolean = true,
     val customAodTagline: String = "11ultra-X",
     val accentColorHex: Long = 0xFF0284C7L,
+    val bgImagePath: String? = null,
     val allowAllNotificationApps: Boolean = true,
     val allowedPackages: Set<String> = emptySet(),
     val targetDisplayIdOverride: Int? = null,
