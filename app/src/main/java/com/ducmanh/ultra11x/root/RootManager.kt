@@ -1,6 +1,7 @@
 package com.ducmanh.ultra11x.root
 
 import android.content.Context
+import android.provider.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -76,5 +77,45 @@ object RootManager {
             val res = run(cmd)
             label to res.ok
         }
+    }
+
+    suspend fun readSystemSubscreenTimeoutMs(context: Context): Long? {
+        val direct = try {
+            Settings.System.getString(context.contentResolver, "subscreen_display_time")
+                ?.trim()
+                ?.toLongOrNull()
+        } catch (_: Exception) {
+            null
+        }
+        if (direct != null) return direct
+        val res = run("settings get system subscreen_display_time")
+        return res.output.trim().toLongOrNull()
+    }
+
+    suspend fun setSystemSubscreenTimeoutMs(timeoutMs: Long): RootResult {
+        if (timeoutMs <= 0L) {
+            return RootResult(false, -1, "Giá trị thời gian sáng không hợp lệ: $timeoutMs")
+        }
+        return run("settings put system subscreen_display_time $timeoutMs")
+    }
+
+    suspend fun wakeRearDisplayOnly(rearDisplayId: Int): RootResult {
+        if (rearDisplayId <= 0) {
+            return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
+        }
+        return run("input -d $rearDisplayId keyevent KEYCODE_WAKEUP")
+    }
+
+    suspend fun doubleTapRearDisplayOnly(
+        rearDisplayId: Int,
+        centerX: Int,
+        centerY: Int
+    ): RootResult {
+        if (rearDisplayId <= 0) {
+            return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
+        }
+        val x = centerX.coerceAtLeast(1)
+        val y = centerY.coerceAtLeast(1)
+        return run("input -d $rearDisplayId tap $x $y; sleep 0.12; input -d $rearDisplayId tap $x $y")
     }
 }

@@ -37,14 +37,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".display.RearPanelActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleInstance"
-            android:resizeableActivity="true"
-            android:theme="@style/Theme.Ultra11X" />
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

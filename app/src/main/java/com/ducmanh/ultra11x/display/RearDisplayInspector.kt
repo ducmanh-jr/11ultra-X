@@ -47,7 +47,7 @@ object RearDisplayInspector {
         } ?: nonDefault.minByOrNull { it.mode.physicalWidth * it.mode.physicalHeight }
     }
 
-    private fun displayStateLabel(state: Int): String = when (state) {
+    fun displayStateLabel(state: Int): String = when (state) {
         Display.STATE_ON -> "ON"
         Display.STATE_OFF -> "OFF"
         Display.STATE_DOZE -> "DOZE"

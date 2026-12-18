@@ -33,12 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.lifecycle.lifecycleScope
 import com.ducmanh.ultra11x.data.RearHubRepository
-import com.ducmanh.ultra11x.data.WakeReason
-import com.ducmanh.ultra11x.data.WakeRequest
 import com.ducmanh.ultra11x.display.RearDisplayEngine
-import com.ducmanh.ultra11x.display.RearDisplayInspector
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.ui.PermissionHubScreen
 import com.ducmanh.ultra11x.ui.SettingsScreen
@@ -68,8 +64,6 @@ private val UltraLightColorScheme = lightColorScheme(
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var rearEngine: RearDisplayEngine
-
     private val postNotificationLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
@@ -88,11 +82,7 @@ class MainActivity : ComponentActivity() {
             )
         )
         RearHubRepository.init(applicationContext)
-        rearEngine = RearDisplayEngine(this, lifecycleScope)
-
-        if (RearHubRepository.config.value.masterEnabled) {
-            rearEngine.start()
-        }
+        RearDisplayEngine.init(applicationContext)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !PermissionNavigator.hasPostNotificationPermission(this)
@@ -157,23 +147,14 @@ class MainActivity : ComponentActivity() {
                     Box(modifier = Modifier.padding(innerPadding)) {
                         when (tabIndex) {
                             0 -> SettingsScreen(
-                                onToggleMaster = { enabled ->
-                                    RearHubRepository.updateConfig { it.copy(masterEnabled = enabled) }
-                                    if (enabled) rearEngine.start() else rearEngine.stop()
+                                onWakeRearNow = {
+                                    RearDisplayEngine.wakeRearScreenAsync("Bật thủ công")
                                 },
-                                onWakeNow = {
-                                    if (!RearHubRepository.config.value.masterEnabled) {
-                                        RearHubRepository.updateConfig { it.copy(masterEnabled = true) }
-                                        rearEngine.start()
-                                    } else {
-                                        rearEngine.wake(WakeRequest(WakeReason.MANUAL))
-                                    }
+                                onSelectTimeout = { sec ->
+                                    RearDisplayEngine.applyTimeoutSeconds(sec)
                                 },
-                                onRefreshDisplay = {
-                                    RearHubRepository.setDisplays(RearDisplayInspector.listDisplays(this@MainActivity))
-                                    if (RearHubRepository.rearServiceRunning.value) {
-                                        rearEngine.refreshOnly()
-                                    }
+                                onRefresh = {
+                                    RearDisplayEngine.refreshStatus(probeRoot = true)
                                 }
                             )
                             else -> PermissionHubScreen(
@@ -204,10 +185,5 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    override fun onDestroy() {
-        rearEngine.stop()
-        super.onDestroy()
     }
 }

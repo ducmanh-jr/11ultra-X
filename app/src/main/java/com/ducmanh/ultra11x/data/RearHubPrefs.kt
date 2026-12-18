@@ -10,34 +10,14 @@ class RearHubPrefs(context: Context) {
         context.getSharedPreferences("ultra11x_prefs", Context.MODE_PRIVATE)
 
     fun load(): RearHubConfig {
-        val pageOrdinal = prefs.getInt(KEY_PAGE, 0).coerceIn(0, RearPage.entries.lastIndex)
-        val overrideId = if (prefs.contains(KEY_DISPLAY_OVERRIDE)) {
-            prefs.getInt(KEY_DISPLAY_OVERRIDE, -1).takeIf { it >= 0 }
-        } else {
-            null
-        }
+        val modeOrdinal = prefs.getInt(KEY_APP_WAKE_MODE, 0)
+            .coerceIn(0, AppWakeMode.entries.lastIndex)
         return RearHubConfig(
-            masterEnabled = prefs.getBoolean(KEY_MASTER_ENABLED, false),
-            selectedPage = RearPage.entries[pageOrdinal],
             timeoutSeconds = prefs.getInt(KEY_TIMEOUT_SEC, 60),
-            burnInProtection = prefs.getBoolean(KEY_BURN_IN, true),
-            accentColorHex = prefs.getLong(KEY_ACCENT, 0xFF0284C7L),
-            fillLightTone = prefs.getInt(KEY_FILL_LIGHT_TONE, 0).coerceIn(0, 2),
-            blockFlipSensor = prefs.getBoolean(KEY_BLOCK_FLIP, true),
-            shakeToWake = prefs.getBoolean(KEY_SHAKE_WAKE, false),
-            shakeSensitivity = prefs.getInt(KEY_SHAKE_SENS, 1).coerceIn(0, 2),
+            keepAwakeEnforced = prefs.getBoolean(KEY_KEEP_AWAKE_ENFORCED, true),
             wakeOnAppLaunch = prefs.getBoolean(KEY_WAKE_APP, false),
+            appWakeMode = AppWakeMode.entries[modeOrdinal],
             appWakePackages = prefs.getStringSet(KEY_APP_WAKE_PKGS, emptySet())?.toSet() ?: emptySet(),
-            appWakeShowQr = prefs.getBoolean(KEY_APP_SHOW_QR, true),
-            qrImagePath = prefs.getString(KEY_QR_IMAGE, null),
-            overheatAlert = prefs.getBoolean(KEY_OVERHEAT_ALERT, true),
-            overheatThresholdC = prefs.getInt(KEY_OVERHEAT_THRESHOLD, 42),
-            fullChargeAlert = prefs.getBoolean(KEY_FULL_CHARGE_ALERT, true),
-            fullChargeThreshold = prefs.getInt(KEY_FULL_CHARGE_THRESHOLD, 100),
-            bedtimeEnabled = prefs.getBoolean(KEY_BEDTIME_ENABLED, false),
-            bedtimeStartMin = prefs.getInt(KEY_BEDTIME_START, 23 * 60),
-            bedtimeEndMin = prefs.getInt(KEY_BEDTIME_END, 6 * 60 + 30),
-            targetDisplayIdOverride = overrideId,
             manualRestrictedAck = prefs.getBoolean(KEY_ACK_RESTRICTED, false),
             manualAutostartAck = prefs.getBoolean(KEY_ACK_AUTOSTART, false),
             manualOtherPermAck = prefs.getBoolean(KEY_ACK_OTHER_PERM, false)
@@ -46,35 +26,11 @@ class RearHubPrefs(context: Context) {
 
     fun save(config: RearHubConfig) {
         prefs.edit {
-            putBoolean(KEY_MASTER_ENABLED, config.masterEnabled)
-            putInt(KEY_PAGE, config.selectedPage.ordinal)
             putInt(KEY_TIMEOUT_SEC, config.timeoutSeconds)
-            putBoolean(KEY_BURN_IN, config.burnInProtection)
-            putLong(KEY_ACCENT, config.accentColorHex)
-            putInt(KEY_FILL_LIGHT_TONE, config.fillLightTone)
-            putBoolean(KEY_BLOCK_FLIP, config.blockFlipSensor)
-            putBoolean(KEY_SHAKE_WAKE, config.shakeToWake)
-            putInt(KEY_SHAKE_SENS, config.shakeSensitivity)
+            putBoolean(KEY_KEEP_AWAKE_ENFORCED, config.keepAwakeEnforced)
             putBoolean(KEY_WAKE_APP, config.wakeOnAppLaunch)
+            putInt(KEY_APP_WAKE_MODE, config.appWakeMode.ordinal)
             putStringSet(KEY_APP_WAKE_PKGS, config.appWakePackages)
-            putBoolean(KEY_APP_SHOW_QR, config.appWakeShowQr)
-            if (config.qrImagePath != null) {
-                putString(KEY_QR_IMAGE, config.qrImagePath)
-            } else {
-                remove(KEY_QR_IMAGE)
-            }
-            putBoolean(KEY_OVERHEAT_ALERT, config.overheatAlert)
-            putInt(KEY_OVERHEAT_THRESHOLD, config.overheatThresholdC)
-            putBoolean(KEY_FULL_CHARGE_ALERT, config.fullChargeAlert)
-            putInt(KEY_FULL_CHARGE_THRESHOLD, config.fullChargeThreshold)
-            putBoolean(KEY_BEDTIME_ENABLED, config.bedtimeEnabled)
-            putInt(KEY_BEDTIME_START, config.bedtimeStartMin)
-            putInt(KEY_BEDTIME_END, config.bedtimeEndMin)
-            if (config.targetDisplayIdOverride != null) {
-                putInt(KEY_DISPLAY_OVERRIDE, config.targetDisplayIdOverride)
-            } else {
-                remove(KEY_DISPLAY_OVERRIDE)
-            }
             putBoolean(KEY_ACK_RESTRICTED, config.manualRestrictedAck)
             putBoolean(KEY_ACK_AUTOSTART, config.manualAutostartAck)
             putBoolean(KEY_ACK_OTHER_PERM, config.manualOtherPermAck)
@@ -82,27 +38,11 @@ class RearHubPrefs(context: Context) {
     }
 
     private companion object {
-        const val KEY_MASTER_ENABLED = "master_enabled"
-        const val KEY_PAGE = "selected_page"
         const val KEY_TIMEOUT_SEC = "timeout_seconds"
-        const val KEY_BURN_IN = "burn_in_protection"
-        const val KEY_ACCENT = "accent_color"
-        const val KEY_FILL_LIGHT_TONE = "fill_light_tone"
-        const val KEY_BLOCK_FLIP = "block_flip_sensor"
-        const val KEY_SHAKE_WAKE = "shake_to_wake"
-        const val KEY_SHAKE_SENS = "shake_sensitivity"
+        const val KEY_KEEP_AWAKE_ENFORCED = "keep_awake_enforced"
         const val KEY_WAKE_APP = "wake_on_app_launch"
+        const val KEY_APP_WAKE_MODE = "app_wake_mode"
         const val KEY_APP_WAKE_PKGS = "app_wake_pkgs"
-        const val KEY_APP_SHOW_QR = "app_wake_show_qr"
-        const val KEY_QR_IMAGE = "qr_image_path"
-        const val KEY_OVERHEAT_ALERT = "overheat_alert"
-        const val KEY_OVERHEAT_THRESHOLD = "overheat_threshold_c"
-        const val KEY_FULL_CHARGE_ALERT = "full_charge_alert"
-        const val KEY_FULL_CHARGE_THRESHOLD = "full_charge_threshold"
-        const val KEY_BEDTIME_ENABLED = "bedtime_enabled"
-        const val KEY_BEDTIME_START = "bedtime_start_min"
-        const val KEY_BEDTIME_END = "bedtime_end_min"
-        const val KEY_DISPLAY_OVERRIDE = "display_override"
         const val KEY_ACK_RESTRICTED = "ack_restricted"
         const val KEY_ACK_AUTOSTART = "ack_autostart"
         const val KEY_ACK_OTHER_PERM = "ack_other_perm"

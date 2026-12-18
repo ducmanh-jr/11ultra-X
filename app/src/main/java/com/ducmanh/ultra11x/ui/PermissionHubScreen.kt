@@ -173,6 +173,9 @@ fun PermissionHubScreen(
                                     suPresent = RootManager.isSuBinaryPresent()
                                     if (suPresent) {
                                         rootGranted = RootManager.requestRoot()
+                                        if (rootGranted) {
+                                            RearHubRepository.setRootReady(true)
+                                        }
                                     }
                                     rootBusy = false
                                     refreshTick++
@@ -196,6 +199,7 @@ fun PermissionHubScreen(
                                     scope.launch {
                                         rootBusy = true
                                         rootGranted = RootManager.requestRoot()
+                                        RearHubRepository.setRootReady(rootGranted)
                                         rootActionMessage = if (rootGranted) {
                                             "Đã được cấp quyền Root (uid=0)."
                                         } else {
@@ -300,7 +304,7 @@ fun PermissionHubScreen(
         item {
             AutoStatusCard(
                 title = "2. Truy cập dữ liệu sử dụng (Usage Access)",
-                description = "Nhận biết khi bạn mở app Ngân hàng hoặc app đã chọn để tự bật màn hình phụ.",
+                description = "Nhận biết khi bạn mở bất kỳ ứng dụng nào để tự bật sáng màn hình phụ.",
                 granted = hasUsageAccess,
                 buttonLabel = "Mở Truy cập sử dụng",
                 onClick = { PermissionNavigator.openUsageAccess(context) }
