@@ -6,12 +6,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,7 +31,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ducmanh.ultra11x.data.RearBatteryState
+import com.ducmanh.ultra11x.data.RearCallState
 import com.ducmanh.ultra11x.data.RearHubConfig
 import com.ducmanh.ultra11x.data.RearMediaState
 import com.ducmanh.ultra11x.data.RearNotificationItem
@@ -51,12 +54,14 @@ import java.util.Locale
 @Composable
 fun CameraBumpPreview(
     config: RearHubConfig,
+    displayPage: RearPage,
     clockString: String,
     notif: RearNotificationItem?,
     media: RearMediaState,
     battery: RearBatteryState,
     torchOn: Boolean,
-    pomodoroSec: Int
+    call: RearCallState?,
+    onPreviewClick: () -> Unit
 ) {
     val accent = Color(config.accentColorHex)
     val bgBitmap = remember(config.bgImagePath) {
@@ -68,8 +73,16 @@ fun CameraBumpPreview(
             }
         }
     }
+    val qrBitmap = remember(config.qrImagePath) {
+        config.qrImagePath?.let { path ->
+            try {
+                BitmapFactory.decodeFile(path)?.asImageBitmap()
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
 
-    // Outer ceramic white phone back plate + camera module frame
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -86,15 +99,14 @@ fun CameraBumpPreview(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left side: Clean light glass camera lenses + 120X periscope + flash pill
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(216.dp),
+                    .height(206.dp),
                 shape = RoundedCornerShape(22.dp),
                 color = Color(0xFFF8FAFC),
                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
@@ -105,16 +117,14 @@ fun CameraBumpPreview(
                         .padding(12.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // Top two circular lenses
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        CameraLensRing(sizeDp = 58)
-                        CameraLensRing(sizeDp = 58)
+                        CameraLensRing(sizeDp = 56)
+                        CameraLensRing(sizeDp = 56)
                     }
 
-                    // Bottom periscope lens + 120X AI CAMERA caption
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -122,7 +132,7 @@ fun CameraBumpPreview(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = 44.dp, height = 62.dp)
+                                .size(width = 42.dp, height = 58.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color(0xFFE2E8F0))
                                 .border(1.5.dp, Color(0xFFCBD5E1), RoundedCornerShape(12.dp)),
@@ -130,7 +140,7 @@ fun CameraBumpPreview(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 26.dp, height = 38.dp)
+                                    .size(width = 24.dp, height = 36.dp)
                                     .clip(RoundedCornerShape(7.dp))
                                     .background(
                                         Brush.linearGradient(
@@ -163,7 +173,6 @@ fun CameraBumpPreview(
                 }
             }
 
-            // Dual-tone flash pill between lenses and rear screen
             Spacer(Modifier.width(10.dp))
             Box(
                 modifier = Modifier
@@ -179,14 +188,15 @@ fun CameraBumpPreview(
             )
             Spacer(Modifier.width(10.dp))
 
-            // Right side: Live 126x294 subscreen preview inside crisp light bezel
+            // Interactive 126x294 preview
             Box(
                 modifier = Modifier
                     .width(92.dp)
-                    .height(216.dp)
+                    .height(206.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color.White)
-                    .border(2.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(18.dp)),
+                    .border(2.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+                    .clickable(onClick = onPreviewClick),
                 contentAlignment = Alignment.Center
             ) {
                 if (bgBitmap != null) {
@@ -210,144 +220,217 @@ fun CameraBumpPreview(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // Indicator dots at top
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        RearPage.entries.forEach { page ->
-                            Box(
-                                modifier = Modifier
-                                    .size(if (page == config.selectedPage) 6.dp else 4.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (page == config.selectedPage) accent else Color(0xFFCBD5E1)
-                                    )
+                    if (call != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = call.appName,
+                                color = accent,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = call.callerName,
+                                color = Color(0xFF0F172A),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = call.statusText.ifBlank { "Đang gọi..." },
+                                color = Color(0xFF059669),
+                                fontSize = 9.sp
                             )
                         }
+                        Spacer(Modifier.height(4.dp))
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            RearPage.entries.forEach { page ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (page == displayPage) 6.dp else 4.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (page == displayPage) accent else Color(0xFFCBD5E1)
+                                        )
+                                )
+                            }
+                        }
+
+                        when (displayPage) {
+                            RearPage.CLOCK -> {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = clockString,
+                                        color = Color(0xFF0F172A),
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = config.customAodTagline.ifBlank { "11ultra-X" },
+                                        color = accent,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = "${battery.levelPercent}%",
+                                        color = Color(0xFF059669),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+
+                            RearPage.ENERGY -> {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(
+                                        modifier = Modifier.size(54.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        val ringColor = when {
+                                            battery.levelPercent >= 50 -> Color(0xFF059669)
+                                            battery.levelPercent >= 20 -> Color(0xFF0284C7)
+                                            else -> Color(0xFFEA580C)
+                                        }
+                                        Canvas(modifier = Modifier.fillMaxSize()) {
+                                            drawArc(
+                                                color = Color(0xFFE2E8F0),
+                                                startAngle = -90f,
+                                                sweepAngle = 360f,
+                                                useCenter = false,
+                                                style = Stroke(width = 6.dp.toPx())
+                                            )
+                                            drawArc(
+                                                color = ringColor,
+                                                startAngle = -90f,
+                                                sweepAngle = (battery.levelPercent / 100f) * 360f,
+                                                useCenter = false,
+                                                style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                                            )
+                                        }
+                                        Text(
+                                            text = "${battery.levelPercent}%",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF0F172A)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = String.format(
+                                            Locale.US,
+                                            "⚡%.1fW • %.0f°C",
+                                            battery.wattageWatts,
+                                            battery.tempCelsius
+                                        ),
+                                        color = Color(0xFF0F172A),
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = if (torchOn) "Đèn: BẬT" else "Chạm để đổi",
+                                        color = Color(0xFF64748B),
+                                        fontSize = 8.sp
+                                    )
+                                }
+                            }
+
+                            RearPage.NOTIFICATION -> {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = notif?.appName ?: "11ultra-X",
+                                        color = accent,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = notif?.title ?: "Tin nhắn mẫu",
+                                        color = Color(0xFF0F172A),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
+                                    )
+                                    Text(
+                                        text = notif?.text ?: "Thông báo sẽ hiện ở đây",
+                                        color = Color(0xFF475569),
+                                        fontSize = 9.sp,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 3
+                                    )
+                                }
+                            }
+
+                            RearPage.MEDIA -> {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = media.title,
+                                        color = Color(0xFF0F172A),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
+                                    )
+                                    Text(
+                                        text = media.artist,
+                                        color = Color(0xFF64748B),
+                                        fontSize = 9.sp,
+                                        maxLines = 1
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = if (media.isPlaying) "⏮ ❚❚ ⏭" else "⏮ ▶ ⏭",
+                                        color = accent,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+
+                            RearPage.QR -> {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    if (qrBitmap != null) {
+                                        Image(
+                                            bitmap = qrBitmap,
+                                            contentDescription = "Mã QR",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier
+                                                .size(68.dp)
+                                                .background(Color.White)
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = "Quét mã QR",
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF475569)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "Chưa chọn\nmã QR",
+                                            fontSize = 9.sp,
+                                            textAlign = TextAlign.Center,
+                                            color = Color(0xFF64748B)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = "◀   ▶",
+                            fontSize = 8.sp,
+                            color = Color(0xFF94A3B8)
+                        )
                     }
-
-                    when (config.selectedPage) {
-                        RearPage.CLOCK -> {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = clockString,
-                                    color = Color(0xFF0F172A),
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = config.customAodTagline.ifBlank { "11ultra-X" },
-                                    color = accent,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = "${battery.levelPercent}%",
-                                    color = Color(0xFF059669),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-
-                        RearPage.NOTIFICATION -> {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = notif?.appName ?: "11ultra-X",
-                                    color = accent,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = notif?.title ?: "Tin nhắn mẫu",
-                                    color = Color(0xFF0F172A),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2
-                                )
-                                Text(
-                                    text = notif?.text ?: "Thông báo sẽ hiện ở đây",
-                                    color = Color(0xFF475569),
-                                    fontSize = 9.sp,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 3
-                                )
-                            }
-                        }
-
-                        RearPage.MEDIA -> {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = media.title,
-                                    color = Color(0xFF0F172A),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2
-                                )
-                                Text(
-                                    text = media.artist,
-                                    color = Color(0xFF64748B),
-                                    fontSize = 9.sp,
-                                    maxLines = 1
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = if (media.isPlaying) "⏮ ❚❚ ⏭" else "⏮ ▶ ⏭",
-                                    color = accent,
-                                    fontSize = 12.sp
-                                )
-                            }
-                        }
-
-                        RearPage.BATTERY_TOOLS -> {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "${battery.levelPercent}%",
-                                    color = Color(0xFF059669),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = String.format(
-                                        Locale.US,
-                                        "%.1fW • %.1f°C",
-                                        battery.wattageWatts,
-                                        battery.tempCelsius
-                                    ),
-                                    color = Color(0xFF64748B),
-                                    fontSize = 8.sp
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = if (torchOn) "Đèn: BẬT" else "Đèn: TẮT",
-                                    color = Color(0xFF0F172A),
-                                    fontSize = 9.sp
-                                )
-                                Text(
-                                    text = String.format(
-                                        Locale.US,
-                                        "%02d:%02d",
-                                        pomodoroSec / 60,
-                                        pomodoroSec % 60
-                                    ),
-                                    color = accent,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "◀   ▶",
-                        fontSize = 8.sp,
-                        color = Color(0xFF94A3B8)
-                    )
                 }
             }
         }
@@ -359,7 +442,6 @@ private fun CameraLensRing(sizeDp: Int) {
     Canvas(modifier = Modifier.size(sizeDp.dp)) {
         val r = size.minDimension / 2f
         val center = Offset(r, r)
-        // Outer metallic silver ring
         drawCircle(
             brush = Brush.linearGradient(
                 listOf(Color(0xFFE2E8F0), Color(0xFFCBD5E1), Color(0xFFF1F5F9))
@@ -367,13 +449,11 @@ private fun CameraLensRing(sizeDp: Int) {
             radius = r,
             center = center
         )
-        // Inner dark optical glass
         drawCircle(
             color = Color(0xFF1E293B),
             radius = r * 0.78f,
             center = center
         )
-        // Subtle blue optical coating reflection
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(Color(0xFF0284C7), Color(0xFF0F172A)),
@@ -383,7 +463,6 @@ private fun CameraLensRing(sizeDp: Int) {
             radius = r * 0.45f,
             center = center
         )
-        // Tiny lens glint
         drawCircle(
             color = Color(0x88FFFFFF),
             radius = r * 0.12f,

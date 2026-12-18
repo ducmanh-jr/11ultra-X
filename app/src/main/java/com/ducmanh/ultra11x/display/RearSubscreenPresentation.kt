@@ -20,7 +20,9 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.ducmanh.ultra11x.data.RearAlert
 import com.ducmanh.ultra11x.data.RearBatteryState
+import com.ducmanh.ultra11x.data.RearCallState
 import com.ducmanh.ultra11x.data.RearHubConfig
 import com.ducmanh.ultra11x.data.RearMediaState
 import com.ducmanh.ultra11x.data.RearNotificationItem
@@ -48,8 +50,6 @@ class RearSubscreenPresentation(
         fun onPrevTrack()
         fun onDismissNotification(key: String?)
         fun onToggleTorch()
-        fun onTogglePomodoro()
-        fun onResetPomodoro()
         fun onUserInteractionWake()
     }
 
@@ -57,7 +57,9 @@ class RearSubscreenPresentation(
     private lateinit var bgImageView: ImageView
     private lateinit var bgScrimView: View
     private lateinit var contentColumn: LinearLayout
+    private lateinit var alertBannerText: TextView
     private lateinit var pageIndicatorRow: LinearLayout
+    private lateinit var navRow: LinearLayout
     private val dotViews = mutableListOf<View>()
 
     private lateinit var clockContainer: LinearLayout
@@ -65,6 +67,12 @@ class RearSubscreenPresentation(
     private lateinit var clockDateText: TextView
     private lateinit var clockTaglineText: TextView
     private lateinit var clockBatteryText: TextView
+
+    private lateinit var energyContainer: LinearLayout
+    private lateinit var energyRingView: EnergyRingView
+    private lateinit var energyWattTempText: TextView
+    private lateinit var energyStatusText: TextView
+    private lateinit var energyTorchBtn: TextView
 
     private lateinit var notifContainer: LinearLayout
     private lateinit var notifAppText: TextView
@@ -77,17 +85,22 @@ class RearSubscreenPresentation(
     private lateinit var mediaArtistText: TextView
     private lateinit var mediaPlayPauseBtn: TextView
 
-    private lateinit var toolsContainer: LinearLayout
-    private lateinit var toolsBatteryText: TextView
-    private lateinit var toolsWattTempText: TextView
-    private lateinit var toolsTorchBtn: TextView
-    private lateinit var toolsPomodoroBtn: TextView
+    private lateinit var qrContainer: LinearLayout
+    private lateinit var qrImageView: ImageView
+    private lateinit var qrCaptionText: TextView
+
+    private lateinit var callContainer: LinearLayout
+    private lateinit var callAppText: TextView
+    private lateinit var callCallerText: TextView
+    private lateinit var callStatusText: TextView
+    private lateinit var callTimerText: TextView
 
     private var currentNotifKey: String? = null
     private var lastDotsPage: RearPage? = null
     private var lastDotsAccent: Int? = null
     private var lastLandscapeMode: Boolean? = null
     private var lastBgImagePath: String? = "__INIT__"
+    private var lastQrImagePath: String? = "__INIT__"
 
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val dateFormat = SimpleDateFormat("EEE dd/MM", Locale.getDefault())
@@ -164,8 +177,29 @@ class RearSubscreenPresentation(
         contentColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(8, 10, 8, 8)
+            setPadding(8, 8, 8, 8)
         }
+
+        alertBannerText = TextView(context).apply {
+            textSize = 9f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(8, 4, 8, 4)
+            background = GradientDrawable().apply {
+                cornerRadius = 12f
+                setColor(0xFFFFEDD5.toInt())
+            }
+            visibility = View.GONE
+        }
+        contentColumn.addView(
+            alertBannerText,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = 4 }
+        )
 
         pageIndicatorRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -183,8 +217,8 @@ class RearSubscreenPresentation(
             pageIndicatorRow.addView(
                 dot,
                 LinearLayout.LayoutParams(6, 6).apply {
-                    marginStart = 4
-                    marginEnd = 4
+                    marginStart = 3
+                    marginEnd = 3
                 }
             )
         }
@@ -197,16 +231,20 @@ class RearSubscreenPresentation(
         )
 
         buildClockPage()
+        buildEnergyPage()
         buildNotificationPage()
         buildMediaPage()
-        buildToolsPage()
+        buildQrPage()
+        buildCallView()
 
         contentColumn.addView(clockContainer, matchWeightParams())
+        contentColumn.addView(energyContainer, matchWeightParams())
         contentColumn.addView(notifContainer, matchWeightParams())
         contentColumn.addView(mediaContainer, matchWeightParams())
-        contentColumn.addView(toolsContainer, matchWeightParams())
+        contentColumn.addView(qrContainer, matchWeightParams())
+        contentColumn.addView(callContainer, matchWeightParams())
 
-        val navRow = LinearLayout(context).apply {
+        navRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(0, 4, 0, 0)
@@ -279,6 +317,45 @@ class RearSubscreenPresentation(
         clockContainer.addView(clockDateText)
         clockContainer.addView(clockTaglineText)
         clockContainer.addView(clockBatteryText)
+    }
+
+    private fun buildEnergyPage() {
+        energyContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        energyRingView = EnergyRingView(context)
+        energyWattTempText = TextView(context).apply {
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF0F172A.toInt())
+            gravity = Gravity.CENTER
+            setPadding(0, 4, 0, 2)
+        }
+        energyStatusText = TextView(context).apply {
+            textSize = 10f
+            setTextColor(0xFF64748B.toInt())
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 8)
+        }
+        energyTorchBtn = createPillButton("Đèn pin", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
+            callbacks.onToggleTorch()
+            callbacks.onUserInteractionWake()
+        }
+
+        energyContainer.addView(
+            energyRingView,
+            LinearLayout.LayoutParams(92, 92)
+        )
+        energyContainer.addView(energyWattTempText)
+        energyContainer.addView(energyStatusText)
+        energyContainer.addView(
+            energyTorchBtn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
     }
 
     private fun buildNotificationPage() {
@@ -391,63 +468,86 @@ class RearSubscreenPresentation(
         )
     }
 
-    private fun buildToolsPage() {
-        toolsContainer = LinearLayout(context).apply {
+    private fun buildQrPage() {
+        qrContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            setBackgroundColor(Color.WHITE)
         }
-        toolsBatteryText = TextView(context).apply {
+        qrImageView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.WHITE)
+            setPadding(4, 4, 4, 4)
+        }
+        qrCaptionText = TextView(context).apply {
+            textSize = 9f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF475569.toInt())
+            gravity = Gravity.CENTER
+            setPadding(0, 6, 0, 0)
+        }
+        qrContainer.addView(
+            qrImageView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+        qrContainer.addView(qrCaptionText)
+    }
+
+    private fun buildCallView() {
+        callContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+        callAppText = TextView(context).apply {
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        callCallerText = TextView(context).apply {
             textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF0F172A.toInt())
+            gravity = Gravity.CENTER
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, 8, 0, 6)
+        }
+        callStatusText = TextView(context).apply {
+            textSize = 11f
+            setTextColor(0xFF475569.toInt())
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        callTimerText = TextView(context).apply {
+            textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(0xFF059669.toInt())
             gravity = Gravity.CENTER
+            setPadding(0, 8, 0, 0)
         }
-        toolsWattTempText = TextView(context).apply {
-            textSize = 10f
-            setTextColor(0xFF64748B.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, 2, 0, 8)
-        }
-        toolsTorchBtn = createPillButton("Đèn: TẮT", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
-            callbacks.onToggleTorch()
-            callbacks.onUserInteractionWake()
-        }
-        toolsPomodoroBtn = createPillButton("25:00", 0xFFE0F2FE.toInt(), 0xFF0369A1.toInt()) {
-            callbacks.onTogglePomodoro()
-            callbacks.onUserInteractionWake()
-        }.apply {
-            setOnLongClickListener {
-                callbacks.onResetPomodoro()
-                true
-            }
-        }
-
-        toolsContainer.addView(toolsBatteryText)
-        toolsContainer.addView(toolsWattTempText)
-        toolsContainer.addView(
-            toolsTorchBtn,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 6 }
-        )
-        toolsContainer.addView(
-            toolsPomodoroBtn,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
+        callContainer.addView(callAppText)
+        callContainer.addView(callCallerText)
+        callContainer.addView(callStatusText)
+        callContainer.addView(callTimerText)
     }
 
     fun render(
         config: RearHubConfig,
+        page: RearPage,
         notif: RearNotificationItem?,
         media: RearMediaState,
         battery: RearBatteryState,
         torchOn: Boolean,
-        pomodoroSec: Int,
-        pomodoroRunning: Boolean,
+        call: RearCallState?,
+        alert: RearAlert?,
         shiftX: Float,
         shiftY: Float
     ) {
@@ -458,13 +558,53 @@ class RearSubscreenPresentation(
         contentColumn.translationX = if (config.burnInProtection) shiftX else 0f
         contentColumn.translationY = if (config.burnInProtection) shiftY else 0f
         applyOrientationIfChanged(config.landscapeMode)
-        updatePageDotsIfChanged(config.selectedPage, accent)
 
-        clockContainer.visibility = if (config.selectedPage == RearPage.CLOCK) View.VISIBLE else View.GONE
-        notifContainer.visibility = if (config.selectedPage == RearPage.NOTIFICATION) View.VISIBLE else View.GONE
-        mediaContainer.visibility = if (config.selectedPage == RearPage.MEDIA) View.VISIBLE else View.GONE
-        toolsContainer.visibility = if (config.selectedPage == RearPage.BATTERY_TOOLS) View.VISIBLE else View.GONE
+        // Alert banner
+        if (alert != null) {
+            alertBannerText.text = alert.text
+            alertBannerText.setTextColor(
+                if (alert.isWarning) 0xFFC2410C.toInt() else 0xFF15803D.toInt()
+            )
+            (alertBannerText.background as? GradientDrawable)?.setColor(
+                if (alert.isWarning) 0xFFFFEDD5.toInt() else 0xFFDCFCE7.toInt()
+            )
+            alertBannerText.visibility = View.VISIBLE
+        } else {
+            alertBannerText.visibility = View.GONE
+        }
 
+        // Incoming / active call overrides all pages
+        if (call != null) {
+            pageIndicatorRow.visibility = View.GONE
+            navRow.visibility = View.GONE
+            clockContainer.visibility = View.GONE
+            energyContainer.visibility = View.GONE
+            notifContainer.visibility = View.GONE
+            mediaContainer.visibility = View.GONE
+            qrContainer.visibility = View.GONE
+            callContainer.visibility = View.VISIBLE
+
+            callAppText.text = call.appName
+            callAppText.setTextColor(accent)
+            callCallerText.text = call.callerName
+            callStatusText.text = call.statusText.ifBlank { "Cuộc gọi" }
+            val elapsedSec = ((System.currentTimeMillis() - call.startedAtMs).coerceAtLeast(0L) / 1000L)
+            callTimerText.text = String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
+            return
+        }
+
+        callContainer.visibility = View.GONE
+        pageIndicatorRow.visibility = View.VISIBLE
+        navRow.visibility = View.VISIBLE
+        updatePageDotsIfChanged(page, accent)
+
+        clockContainer.visibility = if (page == RearPage.CLOCK) View.VISIBLE else View.GONE
+        energyContainer.visibility = if (page == RearPage.ENERGY) View.VISIBLE else View.GONE
+        notifContainer.visibility = if (page == RearPage.NOTIFICATION) View.VISIBLE else View.GONE
+        mediaContainer.visibility = if (page == RearPage.MEDIA) View.VISIBLE else View.GONE
+        qrContainer.visibility = if (page == RearPage.QR) View.VISIBLE else View.GONE
+
+        // 1. Clock
         val now = Date()
         clockTimeText.text = timeFormat.format(now)
         clockDateText.text = dateFormat.format(now).uppercase(Locale.getDefault())
@@ -473,6 +613,26 @@ class RearSubscreenPresentation(
         val chargeTag = if (battery.isCharging) " ⚡${String.format(Locale.US, "%.1fW", battery.wattageWatts)}" else ""
         clockBatteryText.text = "${battery.levelPercent}%$chargeTag"
 
+        // 2. Energy
+        energyRingView.setLevel(battery.levelPercent)
+        energyWattTempText.text = String.format(
+            Locale.US,
+            "⚡ %.1fW • %.1f°C",
+            battery.wattageWatts,
+            battery.tempCelsius
+        )
+        energyStatusText.text = when {
+            battery.isCharging && battery.wattageWatts >= 20f -> "Sạc nhanh"
+            battery.isCharging -> "Đang sạc"
+            else -> "Đang xả"
+        }
+        energyTorchBtn.text = if (torchOn) "Đèn pin: BẬT" else "Đèn pin: TẮT"
+        (energyTorchBtn.background as? GradientDrawable)?.setColor(
+            if (torchOn) 0xFFFEF3C7.toInt() else 0xFFE2E8F0.toInt()
+        )
+        energyTorchBtn.setTextColor(if (torchOn) 0xFFB45309.toInt() else 0xFF0F172A.toInt())
+
+        // 3. Notification
         currentNotifKey = notif?.key
         if (notif == null) {
             notifAppText.text = "THÔNG BÁO"
@@ -487,29 +647,13 @@ class RearSubscreenPresentation(
             notifDismissBtn.visibility = View.VISIBLE
         }
 
+        // 4. Media
         mediaTitleText.text = media.title
         mediaArtistText.text = media.artist
         mediaPlayPauseBtn.text = if (media.isPlaying) "❚❚ Tạm dừng" else "▶ Phát nhạc"
 
-        toolsBatteryText.text = "${battery.levelPercent}%"
-        val chargeSign = if (battery.isCharging) "Sạc" else "Xả"
-        toolsWattTempText.text = String.format(
-            Locale.US,
-            "%s %.1fW • %.1f°C",
-            chargeSign,
-            battery.wattageWatts,
-            battery.tempCelsius
-        )
-        toolsTorchBtn.text = if (torchOn) "Đèn: BẬT" else "Đèn: TẮT"
-        (toolsTorchBtn.background as? GradientDrawable)?.setColor(
-            if (torchOn) 0xFFFEF3C7.toInt() else 0xFFE2E8F0.toInt()
-        )
-        toolsTorchBtn.setTextColor(if (torchOn) 0xFFB45309.toInt() else 0xFF0F172A.toInt())
-
-        val mins = pomodoroSec / 60
-        val secs = pomodoroSec % 60
-        val prefix = if (pomodoroRunning) "⏳ " else "▶ "
-        toolsPomodoroBtn.text = String.format(Locale.US, "%s%02d:%02d", prefix, mins, secs)
+        // 5. QR
+        applyQrIfChanged(config.qrImagePath)
     }
 
     private fun applyBackgroundIfChanged(path: String?) {
@@ -533,6 +677,30 @@ class RearSubscreenPresentation(
         } else {
             bgImageView.visibility = View.GONE
             bgScrimView.visibility = View.GONE
+        }
+    }
+
+    private fun applyQrIfChanged(path: String?) {
+        if (lastQrImagePath == path) return
+        lastQrImagePath = path
+        if (path.isNullOrBlank()) {
+            qrImageView.setImageDrawable(null)
+            qrImageView.visibility = View.GONE
+            qrCaptionText.text = "Chưa chọn mã QR"
+            return
+        }
+        val bmp = try {
+            BitmapFactory.decodeFile(path)
+        } catch (_: Exception) {
+            null
+        }
+        if (bmp != null) {
+            qrImageView.setImageBitmap(bmp)
+            qrImageView.visibility = View.VISIBLE
+            qrCaptionText.text = "Quét để chuyển khoản"
+        } else {
+            qrImageView.visibility = View.GONE
+            qrCaptionText.text = "Chưa chọn mã QR"
         }
     }
 

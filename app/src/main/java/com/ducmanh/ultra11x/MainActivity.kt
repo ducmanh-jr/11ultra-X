@@ -11,9 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,11 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import com.ducmanh.ultra11x.data.RearHubRepository
-import com.ducmanh.ultra11x.display.ActivityRearController
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
-import com.ducmanh.ultra11x.ui.CustomizationScreen
-import com.ducmanh.ultra11x.ui.DashboardScreen
+import com.ducmanh.ultra11x.service.RearDisplayService
 import com.ducmanh.ultra11x.ui.PermissionHubScreen
+import com.ducmanh.ultra11x.ui.SettingsScreen
 import com.ducmanh.ultra11x.ui.UpdateDialog
 import com.ducmanh.ultra11x.updater.GitHubReleaseInfo
 import com.ducmanh.ultra11x.updater.GitHubUpdater
@@ -66,8 +64,6 @@ private val UltraLightColorScheme = lightColorScheme(
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var rearController: ActivityRearController
-
     private val postNotificationLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
@@ -86,8 +82,10 @@ class MainActivity : ComponentActivity() {
             )
         )
         RearHubRepository.init(applicationContext)
-        rearController = ActivityRearController(this)
-        rearController.startInspecting()
+
+        if (RearHubRepository.config.value.masterEnabled) {
+            RearDisplayService.start(this)
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !PermissionNavigator.hasPostNotificationPermission(this)
@@ -102,7 +100,6 @@ class MainActivity : ComponentActivity() {
                 var updateStatusMessage by remember { mutableStateOf<String?>(null) }
                 val scope = rememberCoroutineScope()
 
-                // Auto-check GitHub Releases silently on startup
                 LaunchedEffect(Unit) {
                     val res = GitHubUpdater.checkForUpdate()
                     if (res is UpdateCheckResult.UpdateAvailable) {
@@ -138,18 +135,12 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = tabIndex == 0,
                                 onClick = { tabIndex = 0 },
-                                icon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
-                                label = { Text("Điều khiển") }
+                                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                label = { Text("Cài đặt") }
                             )
                             NavigationBarItem(
                                 selected = tabIndex == 1,
                                 onClick = { tabIndex = 1 },
-                                icon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                                label = { Text("Tùy biến") }
-                            )
-                            NavigationBarItem(
-                                selected = tabIndex == 2,
-                                onClick = { tabIndex = 2 },
                                 icon = { Icon(Icons.Default.Security, contentDescription = null) },
                                 label = { Text("Cấp quyền") }
                             )
@@ -158,16 +149,8 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
                         when (tabIndex) {
-                            0 -> DashboardScreen(
-                                onNavigateToPermissions = { tabIndex = 2 },
-                                onToggleRearDisplay = {
-                                    if (RearHubRepository.rearServiceRunning.value) {
-                                        rearController.stopProjection()
-                                    } else {
-                                        rearController.startProjection()
-                                    }
-                                },
-                                onWakeRearDisplay = { rearController.wakeAndRefresh() },
+                            0 -> SettingsScreen()
+                            else -> PermissionHubScreen(
                                 onManualCheckUpdate = {
                                     updateStatusMessage = "Đang kiểm tra GitHub Releases..."
                                     scope.launch {
@@ -190,17 +173,10 @@ class MainActivity : ComponentActivity() {
                                 },
                                 updateStatusMessage = updateStatusMessage
                             )
-                            1 -> CustomizationScreen()
-                            else -> PermissionHubScreen()
                         }
                     }
                 }
             }
         }
-    }
-
-    override fun onDestroy() {
-        rearController.stopAll()
-        super.onDestroy()
     }
 }

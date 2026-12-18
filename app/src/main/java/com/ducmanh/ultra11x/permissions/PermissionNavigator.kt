@@ -2,12 +2,14 @@ package com.ducmanh.ultra11x.permissions
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -39,6 +41,16 @@ object PermissionNavigator {
             "enabled_notification_listeners"
         ) ?: return false
         return flat.split(':').any { it.equals(cn.flattenToString(), ignoreCase = true) }
+    }
+
+    fun hasUsageAccess(context: Context): Boolean {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = appOps.unsafeCheckOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            Process.myUid(),
+            context.packageName
+        )
+        return mode == AppOpsManager.MODE_ALLOWED
     }
 
     fun canDrawOverlays(context: Context): Boolean {
@@ -81,6 +93,15 @@ object PermissionNavigator {
 
     fun openNotificationAccess(context: Context) {
         val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!launchSafely(context, intent)) {
+            openAppDetails(context)
+        }
+    }
+
+    fun openUsageAccess(context: Context) {
+        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         if (!launchSafely(context, intent)) {

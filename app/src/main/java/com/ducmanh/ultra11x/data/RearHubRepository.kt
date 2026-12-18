@@ -1,8 +1,11 @@
 package com.ducmanh.ultra11x.data
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -22,9 +25,6 @@ object RearHubRepository {
     private val _presentationAttached = MutableStateFlow(false)
     val presentationAttached: StateFlow<Boolean> = _presentationAttached.asStateFlow()
 
-    private val _mirrorActive = MutableStateFlow(false)
-    val mirrorActive: StateFlow<Boolean> = _mirrorActive.asStateFlow()
-
     private val _latestNotification = MutableStateFlow<RearNotificationItem?>(null)
     val latestNotification: StateFlow<RearNotificationItem?> = _latestNotification.asStateFlow()
 
@@ -37,11 +37,17 @@ object RearHubRepository {
     private val _torchEnabled = MutableStateFlow(false)
     val torchEnabled: StateFlow<Boolean> = _torchEnabled.asStateFlow()
 
-    private val _pomodoroSeconds = MutableStateFlow(25 * 60)
-    val pomodoroSeconds: StateFlow<Int> = _pomodoroSeconds.asStateFlow()
+    private val _callState = MutableStateFlow<RearCallState?>(null)
+    val callState: StateFlow<RearCallState?> = _callState.asStateFlow()
 
-    private val _pomodoroRunning = MutableStateFlow(false)
-    val pomodoroRunning: StateFlow<Boolean> = _pomodoroRunning.asStateFlow()
+    private val _alert = MutableStateFlow<RearAlert?>(null)
+    val alert: StateFlow<RearAlert?> = _alert.asStateFlow()
+
+    private val _activePage = MutableStateFlow(RearPage.CLOCK)
+    val activePage: StateFlow<RearPage> = _activePage.asStateFlow()
+
+    private val _wakeRequests = MutableSharedFlow<WakeRequest>(extraBufferCapacity = 16)
+    val wakeRequests: SharedFlow<WakeRequest> = _wakeRequests.asSharedFlow()
 
     private val _statusLog = MutableStateFlow("Sẵn sàng kết nối màn hình phụ 11ultra-X.")
     val statusLog: StateFlow<String> = _statusLog.asStateFlow()
@@ -50,7 +56,9 @@ object RearHubRepository {
         if (prefs == null) {
             val store = RearHubPrefs(context.applicationContext)
             prefs = store
-            _config.value = store.load()
+            val loaded = store.load()
+            _config.value = loaded
+            _activePage.value = loaded.selectedPage
         }
     }
 
@@ -58,24 +66,35 @@ object RearHubRepository {
         _config.update { current ->
             val updated = transform(current)
             prefs?.save(updated)
+            if (updated.selectedPage != current.selectedPage) {
+                _activePage.value = updated.selectedPage
+            }
             updated
         }
     }
 
     fun nextPage() {
-        updateConfig { cfg ->
-            val entries = RearPage.entries
-            val nextIdx = (cfg.selectedPage.ordinal + 1) % entries.size
-            cfg.copy(selectedPage = entries[nextIdx])
-        }
+        val entries = RearPage.entries
+        val nextIdx = (_activePage.value.ordinal + 1) % entries.size
+        val next = entries[nextIdx]
+        _activePage.value = next
+        updateConfig { it.copy(selectedPage = next) }
     }
 
     fun prevPage() {
-        updateConfig { cfg ->
-            val entries = RearPage.entries
-            val prevIdx = (cfg.selectedPage.ordinal - 1 + entries.size) % entries.size
-            cfg.copy(selectedPage = entries[prevIdx])
-        }
+        val entries = RearPage.entries
+        val prevIdx = (_activePage.value.ordinal - 1 + entries.size) % entries.size
+        val prev = entries[prevIdx]
+        _activePage.value = prev
+        updateConfig { it.copy(selectedPage = prev) }
+    }
+
+    fun setActivePage(page: RearPage) {
+        _activePage.value = page
+    }
+
+    fun requestWake(request: WakeRequest) {
+        _wakeRequests.tryEmit(request)
     }
 
     fun setDisplays(list: List<DetectedDisplayInfo>) {
@@ -88,10 +107,6 @@ object RearHubRepository {
 
     fun setPresentationAttached(attached: Boolean) {
         _presentationAttached.value = attached
-    }
-
-    fun setMirrorActive(active: Boolean) {
-        _mirrorActive.value = active
     }
 
     fun setLatestNotification(item: RearNotificationItem?) {
@@ -110,9 +125,12 @@ object RearHubRepository {
         _torchEnabled.value = enabled
     }
 
-    fun setPomodoro(seconds: Int, running: Boolean) {
-        _pomodoroSeconds.value = seconds
-        _pomodoroRunning.value = running
+    fun setCallState(call: RearCallState?) {
+        _callState.value = call
+    }
+
+    fun setAlert(alert: RearAlert?) {
+        _alert.value = alert
     }
 
     fun setStatusLog(message: String) {

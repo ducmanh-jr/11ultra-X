@@ -8,19 +8,11 @@ import android.hardware.camera2.CameraManager
 import android.os.BatteryManager
 import com.ducmanh.ultra11x.data.RearBatteryState
 import com.ducmanh.ultra11x.data.RearHubRepository
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-class RearToolsController(
-    private val context: Context,
-    private val scope: CoroutineScope
-) {
+class RearToolsController(private val context: Context) {
     private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private var backCameraId: String? = null
-    private var pomodoroJob: Job? = null
 
     private val torchCallback = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
@@ -44,7 +36,6 @@ class RearToolsController(
             cameraManager.unregisterTorchCallback(torchCallback)
         } catch (_: Exception) {
         }
-        pomodoroJob?.cancel()
     }
 
     fun toggleTorch() {
@@ -55,34 +46,6 @@ class RearToolsController(
             RearHubRepository.setTorchEnabled(next)
         } catch (_: Exception) {
         }
-    }
-
-    fun togglePomodoro() {
-        val running = RearHubRepository.pomodoroRunning.value
-        if (running) {
-            pomodoroJob?.cancel()
-            RearHubRepository.setPomodoro(RearHubRepository.pomodoroSeconds.value, false)
-        } else {
-            val startSec = RearHubRepository.pomodoroSeconds.value.let {
-                if (it <= 0) 25 * 60 else it
-            }
-            RearHubRepository.setPomodoro(startSec, true)
-            pomodoroJob?.cancel()
-            pomodoroJob = scope.launch {
-                var remaining = startSec
-                while (remaining > 0) {
-                    delay(1000L)
-                    remaining -= 1
-                    RearHubRepository.setPomodoro(remaining, true)
-                }
-                RearHubRepository.setPomodoro(0, false)
-            }
-        }
-    }
-
-    fun resetPomodoro() {
-        pomodoroJob?.cancel()
-        RearHubRepository.setPomodoro(25 * 60, false)
     }
 
     fun refreshBattery() {

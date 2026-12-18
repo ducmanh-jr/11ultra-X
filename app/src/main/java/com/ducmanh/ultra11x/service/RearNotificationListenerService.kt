@@ -11,10 +11,13 @@ import android.media.session.PlaybackState
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.ducmanh.ultra11x.data.RearCallState
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.data.RearMediaState
 import com.ducmanh.ultra11x.data.RearNotificationItem
 import com.ducmanh.ultra11x.data.RearPage
+import com.ducmanh.ultra11x.data.WakeReason
+import com.ducmanh.ultra11x.data.WakeRequest
 
 class RearNotificationListenerService : NotificationListenerService() {
 
@@ -58,21 +61,41 @@ class RearNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
         if (sbn.packageName == packageName) return
-        if (sbn.isOngoing) return
         val notif = sbn.notification ?: return
-        if (notif.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-
         val config = RearHubRepository.config.value
-        if (!config.allowAllNotificationApps && sbn.packageName !in config.allowedPackages) {
-            return
-        }
 
         val extras = notif.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val appLabel = resolveAppLabel(sbn.packageName)
+
+        // Handle calls BEFORE ongoing filter (active calls are ongoing notifications)
+        val isCall = notif.category == Notification.CATEGORY_CALL || sbn.packageName in CALL_PACKAGES
+        if (isCall) {
+            if (config.wakeOnCall) {
+                val existing = RearHubRepository.callState.value
+                val startedAt = if (existing?.key == sbn.key) existing.startedAtMs else System.currentTimeMillis()
+                RearHubRepository.setCallState(
+                    RearCallState(
+                        key = sbn.key,
+                        callerName = title.ifBlank { "Không rõ" },
+                        appName = appLabel,
+                        statusText = text,
+                        startedAtMs = startedAt
+                    )
+                )
+                RearHubRepository.requestWake(WakeRequest(WakeReason.CALL))
+            }
+            return
+        }
+
+        if (sbn.isOngoing) return
+        if (notif.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        if (!config.allowAllNotificationApps && sbn.packageName !in config.allowedPackages) {
+            return
+        }
         if (title.isEmpty() && text.isEmpty()) return
 
-        val appLabel = resolveAppLabel(sbn.packageName)
         RearHubRepository.setLatestNotification(
             RearNotificationItem(
                 key = sbn.key,
@@ -83,15 +106,19 @@ class RearNotificationListenerService : NotificationListenerService() {
                 timestampMs = sbn.postTime
             )
         )
-        if (RearHubRepository.rearServiceRunning.value) {
-            RearHubRepository.updateConfig { it.copy(selectedPage = RearPage.NOTIFICATION) }
+        if (config.wakeOnNotification) {
+            RearHubRepository.requestWake(WakeRequest(WakeReason.NOTIFICATION, RearPage.NOTIFICATION))
         }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn == null) return
-        val current = RearHubRepository.latestNotification.value ?: return
-        if (current.key == sbn.key) {
+        val currentCall = RearHubRepository.callState.value
+        if (currentCall != null && currentCall.key == sbn.key) {
+            RearHubRepository.setCallState(null)
+        }
+        val currentNotif = RearHubRepository.latestNotification.value
+        if (currentNotif != null && currentNotif.key == sbn.key) {
             RearHubRepository.setLatestNotification(null)
         }
     }
@@ -164,6 +191,14 @@ class RearNotificationListenerService : NotificationListenerService() {
     }
 
     companion object {
+        private val CALL_PACKAGES = setOf(
+            "com.android.incallui",
+            "com.android.dialer",
+            "com.google.android.dialer",
+            "com.android.server.telecom",
+            "com.android.phone"
+        )
+
         @Volatile
         private var instance: RearNotificationListenerService? = null
 

@@ -9,25 +9,33 @@
 
 ---
 
-## Tính năng hiện tại
-- Tự động dò màn hình phụ qua `DisplayManager` (`displayId=2`, `126×294`) và chiếu giao diện `Presentation` trực tiếp.
-- Giao diện **Ceramic White Studio** sáng sủa, xem trước trực tiếp nằm ngay cạnh cụm camera Mi 11 Ultra.
-- 4 trang hiển thị (Đồng hồ, Thông báo, Điều khiển nhạc, Pin/Công suất sạc W/Nhiệt độ + Đèn pin + Pomodoro) hỗ trợ chạm & vuốt trực tiếp.
-- Chọn ảnh nền cá nhân từ Thư viện (Android Photo Picker, không cần quyền bộ nhớ), xoay ngang 90°, chống lưu ảnh OLED (Pixel Shift).
-- Trung tâm điều hướng nhanh tới các cài đặt HyperOS và `com.xiaomi.misubscreenui`.
-- Tự động kiểm tra, tải và cài đặt bản cập nhật mới từ **GitHub Releases** (`ducmanh-jr/11ultra-X`).
+## Tính năng
+- **Tab `Cài đặt` tinh giản (Ceramic White Studio):** Cụm camera Mi 11 Ultra Trắng Gốm xem trước trực tiếp 5 trang hiển thị (Đồng hồ, Năng lượng, Thông báo, Nhạc, Mã QR).
+- **Dịch vụ chạy nền ổn định:** Hoạt động ngay cả khi thoát app hoặc khóa màn hình qua `RearDisplayService`.
+- **Cảm biến & Thời gian sáng:** Chặn cảm biến lật úp/ngửa mặc định (hoặc tự bật khi úp máy), lắc để bật sáng (chỉnh độ nhạy Nhẹ/Vừa/Mạnh + tự bỏ qua khi bỏ túi), tùy chọn sáng `30s / 60s / 120s / 5 phút / Luôn sáng`, chống lưu ảnh OLED (Pixel Shift).
+- **Tự sáng theo sự kiện:**
+  - Hiển thị giao diện cuộc gọi đến/đang gọi và thời lượng đàm thoại.
+  - Sáng khi có thông báo mới (tùy chọn tất cả hoặc lọc app).
+  - Tự sáng khi mở ứng dụng đã chọn (ví dụ app Ngân hàng) và tự chuyển sang **Mã QR** cá nhân.
+- **Năng lượng & Cảnh báo:** Vòng tròn hiển thị `% Pin`, công suất sạc thực tế (`W`), nhiệt độ (`°C`), đèn pin, cảnh báo quá nhiệt và nhắc rút sạc khi đầy pin.
+- **Chế độ Ngủ (Bedtime):** Tự tắt các sự kiện sáng vào ban đêm (vẫn ưu tiên cuộc gọi đến).
+- **Tab `Cấp quyền` + Root 1 chạm:** Hỗ trợ cấp tất cả quyền hệ thống bằng 1 chạm trên máy đã Root (Magisk / KernelSU), bật/tắt `com.xiaomi.misubscreenui`, hoặc mở nhanh từng trang cài đặt HyperOS.
+- **Tự cập nhật OTA:** Tự động kiểm tra, tải và cài đặt bản mới từ **GitHub Releases** (`ducmanh-jr/11ultra-X`).
 
 ## Đẩy code & phát hành bản mới (OTA)
 1. Tăng `versionCode` và `versionName` trong `app/build.gradle.kts`.
-2. Commit & push code lên GitHub:
-   ```bash
-   git add .
-   git commit -m "Release v1.0.1"
+2. Build bản Release trên máy local để giữ nguyên chữ ký OTA:
+   ```powershell
+   gradle lintDebug assembleRelease --no-daemon
+   ```
+3. Commit & push code lên GitHub:
+   ```powershell
+   git add -A
+   git commit -m "Release v1.1.0"
    git push origin main
    ```
-3. Tạo tag & push để GitHub Actions tự build và tạo Release (hoặc tạo Release thủ công trên GitHub và đính kèm `11ultra-X-release.apk`):
-   ```bash
-   git tag v1.0.1
-   git push origin v1.0.1
+4. Tạo GitHub Release bằng `gh` CLI (để khớp chữ ký APK với bản cài trên máy):
+   ```powershell
+   gh release create v1.1.0 app\build\outputs\apk\release\11ultra-X-release.apk --target main --title "11ultra-X v1.1.0" --notes "Ghi chú bản phát hành"
    ```
-4. Khi mở app **11ultra-X** trên điện thoại, ứng dụng sẽ tự phát hiện bản mới và cho phép tải + cài đặt ngay.
+5. Khi mở app **11ultra-X** trên điện thoại, ứng dụng sẽ tự phát hiện bản mới và cho phép tải + cài đặt đè ngay.

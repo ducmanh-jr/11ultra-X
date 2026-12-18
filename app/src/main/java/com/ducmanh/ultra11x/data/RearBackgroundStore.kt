@@ -11,7 +11,8 @@ import java.io.FileOutputStream
 
 object RearBackgroundStore {
 
-    private const val FILE_NAME = "rear_wallpaper.jpg"
+    private const val WALLPAPER_FILE_NAME = "rear_wallpaper.jpg"
+    private const val QR_FILE_NAME = "rear_qr.png"
 
     suspend fun importFromUri(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
         try {
@@ -19,12 +20,10 @@ object RearBackgroundStore {
                 BitmapFactory.decodeStream(stream)
             } ?: return@withContext null
 
-            val targetW = 294
-            val targetH = 588
-            val scaled = centerCropScale(raw, targetW, targetH)
+            val scaled = centerCropScale(raw, 294, 588)
             if (scaled !== raw) raw.recycle()
 
-            val outFile = File(context.filesDir, FILE_NAME)
+            val outFile = File(context.filesDir, WALLPAPER_FILE_NAME)
             FileOutputStream(outFile).use { fos ->
                 scaled.compress(Bitmap.CompressFormat.JPEG, 90, fos)
             }
@@ -36,7 +35,45 @@ object RearBackgroundStore {
     }
 
     fun clear(context: Context) {
-        val outFile = File(context.filesDir, FILE_NAME)
+        val outFile = File(context.filesDir, WALLPAPER_FILE_NAME)
+        if (outFile.exists()) {
+            outFile.delete()
+        }
+    }
+
+    suspend fun importQr(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            } ?: return@withContext null
+
+            val maxSide = 294
+            val ratio = minOf(
+                maxSide.toFloat() / raw.width.coerceAtLeast(1),
+                maxSide.toFloat() / raw.height.coerceAtLeast(1),
+                1f
+            )
+            val dstW = (raw.width * ratio).toInt().coerceAtLeast(1)
+            val dstH = (raw.height * ratio).toInt().coerceAtLeast(1)
+            val scaled = if (dstW != raw.width || dstH != raw.height) {
+                Bitmap.createScaledBitmap(raw, dstW, dstH, true).also { raw.recycle() }
+            } else {
+                raw
+            }
+
+            val outFile = File(context.filesDir, QR_FILE_NAME)
+            FileOutputStream(outFile).use { fos ->
+                scaled.compress(Bitmap.CompressFormat.PNG, 100, fos)
+            }
+            scaled.recycle()
+            outFile.absolutePath
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun clearQr(context: Context) {
+        val outFile = File(context.filesDir, QR_FILE_NAME)
         if (outFile.exists()) {
             outFile.delete()
         }
