@@ -1,0 +1,168 @@
+package com.ducmanh.ultra11x.permissions
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import com.ducmanh.ultra11x.service.RearNotificationListenerService
+
+object PermissionNavigator {
+
+    const val XIAOMI_SUBSCREEN_PACKAGE = "com.xiaomi.misubscreenui"
+
+    fun hasPostNotificationPermission(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    fun canRequestPackageInstalls(context: Context): Boolean {
+        return context.packageManager.canRequestPackageInstalls()
+    }
+
+    fun isNotificationListenerEnabled(context: Context): Boolean {
+        val cn = ComponentName(context, RearNotificationListenerService::class.java)
+        val flat = Settings.Secure.getString(
+            context.contentResolver,
+            "enabled_notification_listeners"
+        ) ?: return false
+        return flat.split(':').any { it.equals(cn.flattenToString(), ignoreCase = true) }
+    }
+
+    fun canDrawOverlays(context: Context): Boolean {
+        return Settings.canDrawOverlays(context)
+    }
+
+    fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    fun isMiSubscreenInstalled(context: Context): Boolean {
+        return try {
+            context.packageManager.getPackageInfo(XIAOMI_SUBSCREEN_PACKAGE, 0)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun openAppDetails(context: Context) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = "package:${context.packageName}".toUri()
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        launchSafely(context, intent)
+    }
+
+    fun openUnknownAppSources(context: Context) {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            "package:${context.packageName}".toUri()
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!launchSafely(context, intent)) {
+            openAppDetails(context)
+        }
+    }
+
+    fun openNotificationAccess(context: Context) {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!launchSafely(context, intent)) {
+            openAppDetails(context)
+        }
+    }
+
+    fun openOverlayPermission(context: Context) {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            "package:${context.packageName}".toUri()
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!launchSafely(context, intent)) {
+            openAppDetails(context)
+        }
+    }
+
+    @SuppressLint("BatteryLife")
+    fun openBatteryOptimization(context: Context) {
+        val directPrompt = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = "package:${context.packageName}".toUri()
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!launchSafely(context, directPrompt)) {
+            val listIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (!launchSafely(context, listIntent)) {
+                openAppDetails(context)
+            }
+        }
+    }
+
+    fun openXiaomiAutostart(context: Context) {
+        val intent = Intent().apply {
+            component = ComponentName(
+                "com.miui.securitycenter",
+                "com.miui.permcenter.autostart.AutoStartManagementActivity"
+            )
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!launchSafely(context, intent)) {
+            openAppDetails(context)
+        }
+    }
+
+    fun openXiaomiOtherPermissions(context: Context) {
+        val intent = Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+            setClassName(
+                "com.miui.securitycenter",
+                "com.miui.permcenter.permissions.PermissionsEditorActivity"
+            )
+            putExtra("extra_pkgname", context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!launchSafely(context, intent)) {
+            openAppDetails(context)
+        }
+    }
+
+    fun openMiSubscreenSettings(context: Context): Boolean {
+        val launchIntent = context.packageManager
+            .getLaunchIntentForPackage(XIAOMI_SUBSCREEN_PACKAGE)
+            ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        if (launchIntent != null && launchSafely(context, launchIntent)) {
+            return true
+        }
+        val detailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = "package:$XIAOMI_SUBSCREEN_PACKAGE".toUri()
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return launchSafely(context, detailsIntent)
+    }
+
+    private fun launchSafely(context: Context, intent: Intent): Boolean {
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
