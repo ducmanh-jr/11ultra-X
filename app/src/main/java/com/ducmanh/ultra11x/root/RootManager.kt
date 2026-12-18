@@ -1,9 +1,6 @@
 package com.ducmanh.ultra11x.root
 
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
-import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -79,37 +76,5 @@ object RootManager {
             val res = run(cmd)
             label to res.ok
         }
-    }
-
-    suspend fun setXiaomiSubscreenEnabled(enabled: Boolean): RootResult {
-        val pkg = PermissionNavigator.XIAOMI_SUBSCREEN_PACKAGE
-        val cmd = if (enabled) {
-            "pm enable $pkg"
-        } else {
-            "pm disable-user --user 0 $pkg"
-        }
-        return run(cmd)
-    }
-
-    fun isXiaomiSubscreenEnabled(context: Context): Boolean? {
-        return try {
-            val pkg = PermissionNavigator.XIAOMI_SUBSCREEN_PACKAGE
-            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getApplicationInfo(
-                    pkg,
-                    PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_DISABLED_COMPONENTS.toLong())
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getApplicationInfo(pkg, PackageManager.MATCH_DISABLED_COMPONENTS)
-            }
-            info.enabled
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    suspend fun restartXiaomiSubscreen(): RootResult {
-        return run("am force-stop ${PermissionNavigator.XIAOMI_SUBSCREEN_PACKAGE}")
     }
 }

@@ -1,12 +1,10 @@
 package com.ducmanh.ultra11x.ui
 
 import android.app.TimePickerDialog
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,12 +22,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Call
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.ScreenRotation
@@ -43,10 +38,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,13 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -81,10 +73,7 @@ import com.ducmanh.ultra11x.ui.components.SettingNavRow
 import com.ducmanh.ultra11x.ui.components.SettingSwitchRow
 import com.ducmanh.ultra11x.ui.components.SettingsDivider
 import com.ducmanh.ultra11x.ui.components.SettingsSection
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 @Composable
@@ -102,32 +91,12 @@ fun SettingsScreen(
     val displays by RearHubRepository.displays.collectAsState()
     val serviceRunning by RearHubRepository.rearServiceRunning.collectAsState()
     val attached by RearHubRepository.presentationAttached.collectAsState()
-    val notif by RearHubRepository.latestNotification.collectAsState()
-    val media by RearHubRepository.mediaState.collectAsState()
     val battery by RearHubRepository.batteryState.collectAsState()
     val torchOn by RearHubRepository.torchEnabled.collectAsState()
-    val call by RearHubRepository.callState.collectAsState()
     val statusLog by RearHubRepository.statusLog.collectAsState()
 
     var resumeTick by remember { mutableIntStateOf(0) }
-    var clockString by remember {
-        mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()))
-    }
-    var showNotifAppPicker by remember { mutableStateOf(false) }
     var showAppWakePicker by remember { mutableStateOf(false) }
-
-    val wallpaperPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val path = RearBackgroundStore.importFromUri(context, uri)
-                if (path != null) {
-                    RearHubRepository.updateConfig { it.copy(bgImagePath = path) }
-                }
-            }
-        }
-    }
 
     val qrPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -155,28 +124,10 @@ fun SettingsScreen(
 
     LaunchedEffect(Unit) {
         RearHubRepository.setDisplays(RearDisplayInspector.listDisplays(context))
-        while (true) {
-            clockString = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            delay(15_000L)
-        }
     }
 
     val hasUsageAccess = remember(resumeTick) {
         PermissionNavigator.hasUsageAccess(context)
-    }
-
-    if (showNotifAppPicker) {
-        AppPickerDialog(
-            title = "Chọn app hiển thị thông báo",
-            initialSelected = config.allowedPackages,
-            onConfirm = { picked ->
-                RearHubRepository.updateConfig {
-                    it.copy(allowAllNotificationApps = false, allowedPackages = picked)
-                }
-                showNotifAppPicker = false
-            },
-            onDismiss = { showNotifAppPicker = false }
-        )
     }
 
     if (showAppWakePicker) {
@@ -203,17 +154,13 @@ fun SettingsScreen(
             CameraBumpPreview(
                 config = config,
                 displayPage = activePage,
-                clockString = clockString,
-                notif = notif,
-                media = media,
                 battery = battery,
                 torchOn = torchOn,
-                call = call,
                 onPreviewClick = { RearHubRepository.nextPage() }
             )
         }
 
-        // 2. Main Control Card
+        // 2. Main Add-on Control Card
         item {
             OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -229,7 +176,7 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Màn hình phụ 11ultra-X",
+                                text = "Tiện ích mở rộng 11ultra-X",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF0F172A)
@@ -237,9 +184,9 @@ fun SettingsScreen(
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = when {
-                                    attached -> "● Đang hiển thị • $statusLog"
-                                    serviceRunning -> "◐ Đang chạy nền • $statusLog"
-                                    else -> "○ Đang tắt • $statusLog"
+                                    attached -> "● Đang hiển thị tiện ích • $statusLog"
+                                    serviceRunning -> "◐ Đang chờ kích hoạt • $statusLog"
+                                    else -> "○ Chạy song song: trả về mặc định Xiaomi khi tắt"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = when {
@@ -273,7 +220,7 @@ fun SettingsScreen(
                                 contentColor = Color.White
                             )
                         ) {
-                            Text("Bật sáng ngay")
+                            Text("Bật tiện ích")
                         }
                         OutlinedButton(
                             onClick = onRefreshDisplay,
@@ -286,11 +233,11 @@ fun SettingsScreen(
             }
         }
 
-        // 3. GIAO DIỆN
+        // 3. TIỆN ÍCH MỞ RỘNG
         item {
-            SettingsSection(title = "GIAO DIỆN") {
+            SettingsSection(title = "TIỆN ÍCH MỞ RỘNG") {
                 Text(
-                    text = "Trang mặc định",
+                    text = "Trang mặc định khi bật tiện ích",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF475569),
                     fontWeight = FontWeight.Medium
@@ -301,8 +248,7 @@ fun SettingsScreen(
                     selected = config.selectedPage,
                     onSelect = { page ->
                         RearHubRepository.updateConfig { it.copy(selectedPage = page) }
-                    },
-                    scrollable = true
+                    }
                 )
                 SettingsDivider()
                 Text(
@@ -333,103 +279,45 @@ fun SettingsScreen(
                     }
                 }
                 SettingsDivider()
+                SettingNavRow(
+                    icon = Icons.Outlined.QrCode2,
+                    title = "Ảnh mã QR",
+                    value = if (config.qrImagePath != null) "Đã chọn" else "Chưa chọn",
+                    onClick = {
+                        qrPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
+                )
+                if (config.qrImagePath != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = {
+                                RearBackgroundStore.clearQr(context)
+                                RearHubRepository.updateConfig { it.copy(qrImagePath = null) }
+                            }
+                        ) {
+                            Text("Xóa ảnh QR", color = Color(0xFFDC2626))
+                        }
+                    }
+                }
+                SettingsDivider()
                 Text(
-                    text = "Nền màn hình phụ",
+                    text = "Tông màu Đèn trợ sáng",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF475569),
                     fontWeight = FontWeight.Medium
                 )
                 Spacer(Modifier.height(8.dp))
-                val currentBgBitmap = remember(config.bgImagePath) {
-                    config.bgImagePath?.let { p ->
-                        try {
-                            BitmapFactory.decodeFile(p)?.asImageBitmap()
-                        } catch (_: Exception) {
-                            null
-                        }
+                PillSelector(
+                    options = listOf(0 to "Trắng", 1 to "Ấm", 2 to "Dịu"),
+                    selected = config.fillLightTone,
+                    onSelect = { tone ->
+                        RearHubRepository.updateConfig { it.copy(fillLightTone = tone) }
                     }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val whiteSelected = config.bgImagePath == null
-                    Box(
-                        modifier = Modifier
-                            .size(width = 52.dp, height = 70.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White)
-                            .border(
-                                width = if (whiteSelected) 2.dp else 1.dp,
-                                color = if (whiteSelected) Color(0xFF0284C7) else Color(0xFFCBD5E1),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clickable {
-                                RearBackgroundStore.clear(context)
-                                RearHubRepository.updateConfig { it.copy(bgImagePath = null) }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Trắng\nsáng",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF475569)
-                        )
-                    }
-                    if (currentBgBitmap != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 52.dp, height = 70.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(2.dp, Color(0xFF0284C7), RoundedCornerShape(12.dp))
-                        ) {
-                            Image(
-                                bitmap = currentBgBitmap,
-                                contentDescription = "Ảnh nền",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(width = 52.dp, height = 70.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFF0F9FF))
-                            .border(1.dp, Color(0xFFBAE6FD), RoundedCornerShape(12.dp))
-                            .clickable {
-                                wallpaperPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = Icons.Default.AddPhotoAlternate,
-                                contentDescription = null,
-                                tint = Color(0xFF0284C7),
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = "Chọn ảnh",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF0369A1)
-                            )
-                        }
-                    }
-                }
-                SettingsDivider()
-                OutlinedTextField(
-                    value = config.customAodTagline,
-                    onValueChange = { text ->
-                        RearHubRepository.updateConfig { it.copy(customAodTagline = text.take(24)) }
-                    },
-                    label = { Text("Dòng chữ cá nhân") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -443,7 +331,7 @@ fun SettingsScreen(
                     subtitle = if (config.blockFlipSensor) {
                         "Úp hay ngửa máy đều không tự bật/tắt"
                     } else {
-                        "Úp máy để tự sáng, ngửa lên để tắt"
+                        "Úp máy để tự sáng, ngửa lên để trả về mặc định"
                     },
                     checked = config.blockFlipSensor,
                     onCheckedChange = { v ->
@@ -453,7 +341,7 @@ fun SettingsScreen(
                 SettingsDivider()
                 SettingSwitchRow(
                     icon = Icons.Outlined.Vibration,
-                    title = "Lắc để bật sáng",
+                    title = "Lắc để bật nhanh",
                     subtitle = "Tự bỏ qua khi máy đang trong túi quần",
                     checked = config.shakeToWake,
                     onCheckedChange = { v ->
@@ -480,7 +368,7 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.padding(start = 8.dp))
                     Text(
-                        text = "Thời gian sáng mỗi lần",
+                        text = "Thời gian sáng tiện ích (hết giờ tự trả về Xiaomi)",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFF0F172A)
@@ -489,7 +377,6 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 PillSelector(
                     options = listOf(
-                        30 to "30s",
                         60 to "60s",
                         120 to "120s",
                         300 to "5 phút",
@@ -498,8 +385,7 @@ fun SettingsScreen(
                     selected = config.timeoutSeconds,
                     onSelect = { sec ->
                         RearHubRepository.updateConfig { it.copy(timeoutSeconds = sec) }
-                    },
-                    scrollable = true
+                    }
                 )
                 SettingsDivider()
                 SettingSwitchRow(
@@ -514,49 +400,13 @@ fun SettingsScreen(
             }
         }
 
-        // 5. TỰ SÁNG THEO SỰ KIỆN
+        // 5. TỰ BẬT KHI MỞ ỨNG DỤNG
         item {
-            SettingsSection(title = "TỰ SÁNG THEO SỰ KIỆN") {
-                SettingSwitchRow(
-                    icon = Icons.Outlined.Call,
-                    title = "Cuộc gọi đến & Đang gọi",
-                    subtitle = "Cần bản Full cài qua USB để đọc thông báo hệ thống",
-                    checked = config.wakeOnCall,
-                    onCheckedChange = { v ->
-                        RearHubRepository.updateConfig { it.copy(wakeOnCall = v) }
-                    }
-                )
-                SettingsDivider()
-                SettingSwitchRow(
-                    icon = Icons.Outlined.Notifications,
-                    title = "Thông báo mới",
-                    subtitle = "Cần bản Full cài qua USB để đọc thông báo hệ thống",
-                    checked = config.wakeOnNotification,
-                    onCheckedChange = { v ->
-                        RearHubRepository.updateConfig { it.copy(wakeOnNotification = v) }
-                    }
-                )
+            SettingsSection(title = "TỰ BẬT KHI MỞ ỨNG DỤNG") {
                 SettingSwitchRow(
                     icon = Icons.Outlined.Apps,
-                    title = "Nhận từ TẤT CẢ ứng dụng",
-                    checked = config.allowAllNotificationApps,
-                    onCheckedChange = { v ->
-                        RearHubRepository.updateConfig { it.copy(allowAllNotificationApps = v) }
-                    }
-                )
-                if (!config.allowAllNotificationApps) {
-                    SettingNavRow(
-                        icon = Icons.Outlined.Apps,
-                        title = "Lọc ứng dụng thông báo",
-                        value = "${config.allowedPackages.size} app",
-                        onClick = { showNotifAppPicker = true }
-                    )
-                }
-                SettingsDivider()
-                SettingSwitchRow(
-                    icon = Icons.Outlined.Apps,
-                    title = "Khi mở ứng dụng",
-                    subtitle = "Ví dụ: mở app Ngân hàng tự hiện mã QR",
+                    title = "Kích hoạt khi mở app",
+                    subtitle = "Ví dụ: mở app Ngân hàng tự hiện mã QR mặt sau",
                     checked = config.wakeOnAppLaunch,
                     onCheckedChange = { v ->
                         RearHubRepository.updateConfig { it.copy(wakeOnAppLaunch = v) }
@@ -576,9 +426,10 @@ fun SettingsScreen(
                         Text("Mở quyền Truy cập dữ liệu sử dụng")
                     }
                 }
+                SettingsDivider()
                 SettingNavRow(
                     icon = Icons.Outlined.Apps,
-                    title = "Chọn ứng dụng kích hoạt",
+                    title = "Chọn ứng dụng",
                     value = "${config.appWakePackages.size} app",
                     onClick = { showAppWakePicker = true }
                 )
@@ -588,16 +439,6 @@ fun SettingsScreen(
                     checked = config.appWakeShowQr,
                     onCheckedChange = { v ->
                         RearHubRepository.updateConfig { it.copy(appWakeShowQr = v) }
-                    }
-                )
-                SettingNavRow(
-                    icon = Icons.Outlined.QrCode2,
-                    title = "Ảnh mã QR",
-                    value = if (config.qrImagePath != null) "Đã chọn" else "Chưa chọn",
-                    onClick = {
-                        qrPicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
                     }
                 )
             }
@@ -628,8 +469,8 @@ fun SettingsScreen(
                 SettingsDivider()
                 SettingSwitchRow(
                     icon = Icons.Outlined.BatteryChargingFull,
-                    title = "Báo khi sạc đầy",
-                    subtitle = "Nhắc rút sạc khi pin đạt ngưỡng",
+                    title = "Nhắc rút sạc khi đầy",
+                    subtitle = "Cảnh báo khi pin đạt ngưỡng mong muốn",
                     checked = config.fullChargeAlert,
                     onCheckedChange = { v ->
                         RearHubRepository.updateConfig { it.copy(fullChargeAlert = v) }
@@ -654,7 +495,7 @@ fun SettingsScreen(
                 SettingSwitchRow(
                     icon = Icons.Outlined.Bedtime,
                     title = "Tắt tự động ban đêm",
-                    subtitle = "Chặn sáng tự động (trừ cuộc gọi đến)",
+                    subtitle = "Không tự bật tiện ích trong khung giờ ngủ",
                     checked = config.bedtimeEnabled,
                     onCheckedChange = { v ->
                         RearHubRepository.updateConfig { it.copy(bedtimeEnabled = v) }

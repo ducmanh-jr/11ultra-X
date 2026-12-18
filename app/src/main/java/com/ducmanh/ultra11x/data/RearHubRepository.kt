@@ -25,31 +25,22 @@ object RearHubRepository {
     private val _presentationAttached = MutableStateFlow(false)
     val presentationAttached: StateFlow<Boolean> = _presentationAttached.asStateFlow()
 
-    private val _latestNotification = MutableStateFlow<RearNotificationItem?>(null)
-    val latestNotification: StateFlow<RearNotificationItem?> = _latestNotification.asStateFlow()
-
-    private val _mediaState = MutableStateFlow(RearMediaState())
-    val mediaState: StateFlow<RearMediaState> = _mediaState.asStateFlow()
-
     private val _batteryState = MutableStateFlow(RearBatteryState())
     val batteryState: StateFlow<RearBatteryState> = _batteryState.asStateFlow()
 
     private val _torchEnabled = MutableStateFlow(false)
     val torchEnabled: StateFlow<Boolean> = _torchEnabled.asStateFlow()
 
-    private val _callState = MutableStateFlow<RearCallState?>(null)
-    val callState: StateFlow<RearCallState?> = _callState.asStateFlow()
-
     private val _alert = MutableStateFlow<RearAlert?>(null)
     val alert: StateFlow<RearAlert?> = _alert.asStateFlow()
 
-    private val _activePage = MutableStateFlow(RearPage.CLOCK)
+    private val _activePage = MutableStateFlow(RearPage.ENERGY)
     val activePage: StateFlow<RearPage> = _activePage.asStateFlow()
 
     private val _wakeRequests = MutableSharedFlow<WakeRequest>(extraBufferCapacity = 16)
     val wakeRequests: SharedFlow<WakeRequest> = _wakeRequests.asSharedFlow()
 
-    private val _statusLog = MutableStateFlow("Sẵn sàng kết nối màn hình phụ 11ultra-X.")
+    private val _statusLog = MutableStateFlow("Chế độ song song: trả về mặc định Xiaomi khi tắt.")
     val statusLog: StateFlow<String> = _statusLog.asStateFlow()
 
     fun init(context: Context) {
@@ -89,6 +80,12 @@ object RearHubRepository {
         updateConfig { it.copy(selectedPage = prev) }
     }
 
+    fun cycleFillLightTone() {
+        updateConfig { cfg ->
+            cfg.copy(fillLightTone = (cfg.fillLightTone + 1) % 3)
+        }
+    }
+
     fun setActivePage(page: RearPage) {
         _activePage.value = page
     }
@@ -109,24 +106,12 @@ object RearHubRepository {
         _presentationAttached.value = attached
     }
 
-    fun setLatestNotification(item: RearNotificationItem?) {
-        _latestNotification.value = item
-    }
-
-    fun setMediaState(state: RearMediaState) {
-        _mediaState.value = state
-    }
-
     fun setBatteryState(state: RearBatteryState) {
         _batteryState.value = state
     }
 
     fun setTorchEnabled(enabled: Boolean) {
         _torchEnabled.value = enabled
-    }
-
-    fun setCallState(call: RearCallState?) {
-        _callState.value = call
     }
 
     fun setAlert(alert: RearAlert?) {

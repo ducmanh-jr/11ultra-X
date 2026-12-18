@@ -22,18 +22,14 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.ducmanh.ultra11x.data.RearAlert
 import com.ducmanh.ultra11x.data.RearBatteryState
-import com.ducmanh.ultra11x.data.RearCallState
 import com.ducmanh.ultra11x.data.RearHubConfig
-import com.ducmanh.ultra11x.data.RearMediaState
-import com.ducmanh.ultra11x.data.RearNotificationItem
 import com.ducmanh.ultra11x.data.RearPage
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
 /**
- * Bright, minimal light-themed Presentation projected onto the Mi 11 Ultra 126x294 rear display.
+ * Add-on light Presentation projected onto the Mi 11 Ultra 126x294 rear display.
+ * Only provides features missing from the stock Xiaomi subscreen (Energy, QR, Fill Light).
  */
 @SuppressLint("SetTextI18n")
 class RearSubscreenPresentation(
@@ -45,28 +41,16 @@ class RearSubscreenPresentation(
     interface Callbacks {
         fun onSwipeNextPage()
         fun onSwipePrevPage()
-        fun onPlayPause()
-        fun onNextTrack()
-        fun onPrevTrack()
-        fun onDismissNotification(key: String?)
         fun onToggleTorch()
+        fun onCycleFillLightTone()
         fun onUserInteractionWake()
     }
 
     private lateinit var rootContainer: FrameLayout
-    private lateinit var bgImageView: ImageView
-    private lateinit var bgScrimView: View
     private lateinit var contentColumn: LinearLayout
     private lateinit var alertBannerText: TextView
     private lateinit var pageIndicatorRow: LinearLayout
-    private lateinit var navRow: LinearLayout
     private val dotViews = mutableListOf<View>()
-
-    private lateinit var clockContainer: LinearLayout
-    private lateinit var clockTimeText: TextView
-    private lateinit var clockDateText: TextView
-    private lateinit var clockTaglineText: TextView
-    private lateinit var clockBatteryText: TextView
 
     private lateinit var energyContainer: LinearLayout
     private lateinit var energyRingView: EnergyRingView
@@ -74,36 +58,19 @@ class RearSubscreenPresentation(
     private lateinit var energyStatusText: TextView
     private lateinit var energyTorchBtn: TextView
 
-    private lateinit var notifContainer: LinearLayout
-    private lateinit var notifAppText: TextView
-    private lateinit var notifTitleText: TextView
-    private lateinit var notifBodyText: TextView
-    private lateinit var notifDismissBtn: TextView
-
-    private lateinit var mediaContainer: LinearLayout
-    private lateinit var mediaTitleText: TextView
-    private lateinit var mediaArtistText: TextView
-    private lateinit var mediaPlayPauseBtn: TextView
-
     private lateinit var qrContainer: LinearLayout
     private lateinit var qrImageView: ImageView
     private lateinit var qrCaptionText: TextView
 
-    private lateinit var callContainer: LinearLayout
-    private lateinit var callAppText: TextView
-    private lateinit var callCallerText: TextView
-    private lateinit var callStatusText: TextView
-    private lateinit var callTimerText: TextView
+    private lateinit var fillLightContainer: LinearLayout
+    private lateinit var fillLightTitleText: TextView
+    private lateinit var fillLightToneBtn: TextView
+    private lateinit var fillLightFlashBtn: TextView
 
-    private var currentNotifKey: String? = null
     private var lastDotsPage: RearPage? = null
     private var lastDotsAccent: Int? = null
-    private var lastLandscapeMode: Boolean? = null
-    private var lastBgImagePath: String? = "__INIT__"
     private var lastQrImagePath: String? = "__INIT__"
-
-    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-    private val dateFormat = SimpleDateFormat("EEE dd/MM", Locale.getDefault())
+    private var lastBrightnessFillMode: Boolean? = null
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -151,29 +118,6 @@ class RearSubscreenPresentation(
             }
         }
 
-        bgImageView = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            visibility = View.GONE
-        }
-        bgScrimView = View(context).apply {
-            setBackgroundColor(0xB8FFFFFF.toInt())
-            visibility = View.GONE
-        }
-        rootContainer.addView(
-            bgImageView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
-        rootContainer.addView(
-            bgScrimView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
-
         contentColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -217,8 +161,8 @@ class RearSubscreenPresentation(
             pageIndicatorRow.addView(
                 dot,
                 LinearLayout.LayoutParams(6, 6).apply {
-                    marginStart = 3
-                    marginEnd = 3
+                    marginStart = 4
+                    marginEnd = 4
                 }
             )
         }
@@ -230,21 +174,15 @@ class RearSubscreenPresentation(
             )
         )
 
-        buildClockPage()
         buildEnergyPage()
-        buildNotificationPage()
-        buildMediaPage()
         buildQrPage()
-        buildCallView()
+        buildFillLightPage()
 
-        contentColumn.addView(clockContainer, matchWeightParams())
         contentColumn.addView(energyContainer, matchWeightParams())
-        contentColumn.addView(notifContainer, matchWeightParams())
-        contentColumn.addView(mediaContainer, matchWeightParams())
         contentColumn.addView(qrContainer, matchWeightParams())
-        contentColumn.addView(callContainer, matchWeightParams())
+        contentColumn.addView(fillLightContainer, matchWeightParams())
 
-        navRow = LinearLayout(context).apply {
+        val navRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(0, 4, 0, 0)
@@ -282,43 +220,6 @@ class RearSubscreenPresentation(
         setContentView(rootContainer)
     }
 
-    private fun buildClockPage() {
-        clockContainer = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        clockTimeText = TextView(context).apply {
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF0F172A.toInt())
-            gravity = Gravity.CENTER
-        }
-        clockDateText = TextView(context).apply {
-            textSize = 11f
-            setTextColor(0xFF64748B.toInt())
-            gravity = Gravity.CENTER
-        }
-        clockTaglineText = TextView(context).apply {
-            textSize = 10f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF0284C7.toInt())
-            gravity = Gravity.CENTER
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, 8, 0, 8)
-        }
-        clockBatteryText = TextView(context).apply {
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF059669.toInt())
-            gravity = Gravity.CENTER
-        }
-        clockContainer.addView(clockTimeText)
-        clockContainer.addView(clockDateText)
-        clockContainer.addView(clockTaglineText)
-        clockContainer.addView(clockBatteryText)
-    }
-
     private fun buildEnergyPage() {
         energyContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -330,7 +231,7 @@ class RearSubscreenPresentation(
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(0xFF0F172A.toInt())
             gravity = Gravity.CENTER
-            setPadding(0, 4, 0, 2)
+            setPadding(0, 6, 0, 2)
         }
         energyStatusText = TextView(context).apply {
             textSize = 10f
@@ -351,116 +252,6 @@ class RearSubscreenPresentation(
         energyContainer.addView(energyStatusText)
         energyContainer.addView(
             energyTorchBtn,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-    }
-
-    private fun buildNotificationPage() {
-        notifContainer = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
-        notifAppText = TextView(context).apply {
-            textSize = 10f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF0284C7.toInt())
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        notifTitleText = TextView(context).apply {
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF0F172A.toInt())
-            gravity = Gravity.CENTER
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, 4, 0, 4)
-        }
-        notifBodyText = TextView(context).apply {
-            textSize = 11f
-            setTextColor(0xFF475569.toInt())
-            gravity = Gravity.CENTER
-            maxLines = 4
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        notifDismissBtn = createPillButton("Xóa TB", 0xFFFEE2E2.toInt(), 0xFFB91C1C.toInt()) {
-            callbacks.onDismissNotification(currentNotifKey)
-            callbacks.onUserInteractionWake()
-        }
-        notifContainer.addView(notifAppText)
-        notifContainer.addView(notifTitleText)
-        notifContainer.addView(
-            notifBodyText,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-        )
-        notifContainer.addView(notifDismissBtn)
-    }
-
-    private fun buildMediaPage() {
-        mediaContainer = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        mediaTitleText = TextView(context).apply {
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF0F172A.toInt())
-            gravity = Gravity.CENTER
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.MARQUEE
-            isSelected = true
-        }
-        mediaArtistText = TextView(context).apply {
-            textSize = 10f
-            setTextColor(0xFF64748B.toInt())
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, 2, 0, 10)
-        }
-        mediaPlayPauseBtn = createPillButton("▶ / ❚❚", 0xFF0284C7.toInt(), Color.WHITE) {
-            callbacks.onPlayPause()
-            callbacks.onUserInteractionWake()
-        }
-        val skipRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, 6, 0, 0)
-        }
-        val prevBtn = createPillButton("⏮", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
-            callbacks.onPrevTrack()
-            callbacks.onUserInteractionWake()
-        }
-        val nextBtn = createPillButton("⏭", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
-            callbacks.onNextTrack()
-            callbacks.onUserInteractionWake()
-        }
-        skipRow.addView(prevBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            marginEnd = 3
-        })
-        skipRow.addView(nextBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            marginStart = 3
-        })
-
-        mediaContainer.addView(mediaTitleText)
-        mediaContainer.addView(mediaArtistText)
-        mediaContainer.addView(
-            mediaPlayPauseBtn,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-        mediaContainer.addView(
-            skipRow,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -497,56 +288,50 @@ class RearSubscreenPresentation(
         qrContainer.addView(qrCaptionText)
     }
 
-    private fun buildCallView() {
-        callContainer = LinearLayout(context).apply {
+    private fun buildFillLightPage() {
+        fillLightContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            visibility = View.GONE
         }
-        callAppText = TextView(context).apply {
-            textSize = 11f
+        fillLightTitleText = TextView(context).apply {
+            text = "ĐÈN TRỢ SÁNG"
+            textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        callCallerText = TextView(context).apply {
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF0F172A.toInt())
-            gravity = Gravity.CENTER
-            maxLines = 3
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, 8, 0, 6)
-        }
-        callStatusText = TextView(context).apply {
-            textSize = 11f
             setTextColor(0xFF475569.toInt())
             gravity = Gravity.CENTER
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, 0, 0, 14)
         }
-        callTimerText = TextView(context).apply {
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF059669.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 0)
+        fillLightToneBtn = createPillButton("Tông: Trắng", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
+            callbacks.onCycleFillLightTone()
+            callbacks.onUserInteractionWake()
         }
-        callContainer.addView(callAppText)
-        callContainer.addView(callCallerText)
-        callContainer.addView(callStatusText)
-        callContainer.addView(callTimerText)
+        fillLightFlashBtn = createPillButton("Đèn Flash: TẮT", 0xFFE2E8F0.toInt(), 0xFF0F172A.toInt()) {
+            callbacks.onToggleTorch()
+            callbacks.onUserInteractionWake()
+        }
+
+        fillLightContainer.addView(fillLightTitleText)
+        fillLightContainer.addView(
+            fillLightToneBtn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = 8 }
+        )
+        fillLightContainer.addView(
+            fillLightFlashBtn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
     }
 
     fun render(
         config: RearHubConfig,
         page: RearPage,
-        notif: RearNotificationItem?,
-        media: RearMediaState,
         battery: RearBatteryState,
         torchOn: Boolean,
-        call: RearCallState?,
         alert: RearAlert?,
         shiftX: Float,
         shiftY: Float
@@ -554,12 +339,23 @@ class RearSubscreenPresentation(
         if (!::rootContainer.isInitialized) return
 
         val accent = config.accentColorHex.toInt()
-        applyBackgroundIfChanged(config.bgImagePath)
-        contentColumn.translationX = if (config.burnInProtection) shiftX else 0f
-        contentColumn.translationY = if (config.burnInProtection) shiftY else 0f
-        applyOrientationIfChanged(config.landscapeMode)
+        val isFillLight = page == RearPage.FILL_LIGHT
+        contentColumn.translationX = if (config.burnInProtection && !isFillLight) shiftX else 0f
+        contentColumn.translationY = if (config.burnInProtection && !isFillLight) shiftY else 0f
 
-        // Alert banner
+        updateFillLightBrightness(isFillLight)
+        rootContainer.setBackgroundColor(
+            if (isFillLight) {
+                when (config.fillLightTone) {
+                    1 -> 0xFFFFF7ED.toInt()
+                    2 -> 0xFFF0F9FF.toInt()
+                    else -> Color.WHITE
+                }
+            } else {
+                Color.WHITE
+            }
+        )
+
         if (alert != null) {
             alertBannerText.text = alert.text
             alertBannerText.setTextColor(
@@ -573,47 +369,13 @@ class RearSubscreenPresentation(
             alertBannerText.visibility = View.GONE
         }
 
-        // Incoming / active call overrides all pages
-        if (call != null) {
-            pageIndicatorRow.visibility = View.GONE
-            navRow.visibility = View.GONE
-            clockContainer.visibility = View.GONE
-            energyContainer.visibility = View.GONE
-            notifContainer.visibility = View.GONE
-            mediaContainer.visibility = View.GONE
-            qrContainer.visibility = View.GONE
-            callContainer.visibility = View.VISIBLE
-
-            callAppText.text = call.appName
-            callAppText.setTextColor(accent)
-            callCallerText.text = call.callerName
-            callStatusText.text = call.statusText.ifBlank { "Cuộc gọi" }
-            val elapsedSec = ((System.currentTimeMillis() - call.startedAtMs).coerceAtLeast(0L) / 1000L)
-            callTimerText.text = String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
-            return
-        }
-
-        callContainer.visibility = View.GONE
-        pageIndicatorRow.visibility = View.VISIBLE
-        navRow.visibility = View.VISIBLE
         updatePageDotsIfChanged(page, accent)
 
-        clockContainer.visibility = if (page == RearPage.CLOCK) View.VISIBLE else View.GONE
         energyContainer.visibility = if (page == RearPage.ENERGY) View.VISIBLE else View.GONE
-        notifContainer.visibility = if (page == RearPage.NOTIFICATION) View.VISIBLE else View.GONE
-        mediaContainer.visibility = if (page == RearPage.MEDIA) View.VISIBLE else View.GONE
         qrContainer.visibility = if (page == RearPage.QR) View.VISIBLE else View.GONE
+        fillLightContainer.visibility = if (page == RearPage.FILL_LIGHT) View.VISIBLE else View.GONE
 
-        // 1. Clock
-        val now = Date()
-        clockTimeText.text = timeFormat.format(now)
-        clockDateText.text = dateFormat.format(now).uppercase(Locale.getDefault())
-        clockTaglineText.text = config.customAodTagline.ifBlank { "11ultra-X" }
-        clockTaglineText.setTextColor(accent)
-        val chargeTag = if (battery.isCharging) " ⚡${String.format(Locale.US, "%.1fW", battery.wattageWatts)}" else ""
-        clockBatteryText.text = "${battery.levelPercent}%$chargeTag"
-
-        // 2. Energy
+        // 1. Energy
         energyRingView.setLevel(battery.levelPercent)
         energyWattTempText.text = String.format(
             Locale.US,
@@ -632,52 +394,34 @@ class RearSubscreenPresentation(
         )
         energyTorchBtn.setTextColor(if (torchOn) 0xFFB45309.toInt() else 0xFF0F172A.toInt())
 
-        // 3. Notification
-        currentNotifKey = notif?.key
-        if (notif == null) {
-            notifAppText.text = "THÔNG BÁO"
-            notifTitleText.text = "Không có tin mới"
-            notifBodyText.text = "Tin nhắn sẽ hiện tại đây"
-            notifDismissBtn.visibility = View.GONE
-        } else {
-            notifAppText.text = notif.appName
-            notifAppText.setTextColor(accent)
-            notifTitleText.text = notif.title
-            notifBodyText.text = notif.text
-            notifDismissBtn.visibility = View.VISIBLE
-        }
-
-        // 4. Media
-        mediaTitleText.text = media.title
-        mediaArtistText.text = media.artist
-        mediaPlayPauseBtn.text = if (media.isPlaying) "❚❚ Tạm dừng" else "▶ Phát nhạc"
-
-        // 5. QR
+        // 2. QR
         applyQrIfChanged(config.qrImagePath)
+
+        // 3. Fill Light
+        val toneLabel = when (config.fillLightTone) {
+            1 -> "Tông: Ấm"
+            2 -> "Tông: Dịu"
+            else -> "Tông: Trắng"
+        }
+        fillLightToneBtn.text = toneLabel
+        fillLightFlashBtn.text = if (torchOn) "Đèn Flash: BẬT" else "Đèn Flash: TẮT"
+        (fillLightFlashBtn.background as? GradientDrawable)?.setColor(
+            if (torchOn) 0xFFFEF3C7.toInt() else 0xFFE2E8F0.toInt()
+        )
+        fillLightFlashBtn.setTextColor(if (torchOn) 0xFFB45309.toInt() else 0xFF0F172A.toInt())
     }
 
-    private fun applyBackgroundIfChanged(path: String?) {
-        if (lastBgImagePath == path) return
-        lastBgImagePath = path
-        if (path.isNullOrBlank()) {
-            bgImageView.setImageDrawable(null)
-            bgImageView.visibility = View.GONE
-            bgScrimView.visibility = View.GONE
-            return
-        }
-        val bmp = try {
-            BitmapFactory.decodeFile(path)
-        } catch (_: Exception) {
-            null
-        }
-        if (bmp != null) {
-            bgImageView.setImageBitmap(bmp)
-            bgImageView.visibility = View.VISIBLE
-            bgScrimView.visibility = View.VISIBLE
+    private fun updateFillLightBrightness(fillLight: Boolean) {
+        if (lastBrightnessFillMode == fillLight) return
+        lastBrightnessFillMode = fillLight
+        val win = window ?: return
+        val lp = win.attributes
+        lp.screenBrightness = if (fillLight) {
+            1.0f
         } else {
-            bgImageView.visibility = View.GONE
-            bgScrimView.visibility = View.GONE
+            WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
+        win.attributes = lp
     }
 
     private fun applyQrIfChanged(path: String?) {
@@ -697,31 +441,10 @@ class RearSubscreenPresentation(
         if (bmp != null) {
             qrImageView.setImageBitmap(bmp)
             qrImageView.visibility = View.VISIBLE
-            qrCaptionText.text = "Quét để chuyển khoản"
+            qrCaptionText.text = "Quét mã QR"
         } else {
             qrImageView.visibility = View.GONE
             qrCaptionText.text = "Chưa chọn mã QR"
-        }
-    }
-
-    private fun applyOrientationIfChanged(landscape: Boolean) {
-        if (lastLandscapeMode == landscape) return
-        lastLandscapeMode = landscape
-        rootContainer.post {
-            val w = rootContainer.width
-            val h = rootContainer.height
-            if (w <= 0 || h <= 0) return@post
-            val lp = contentColumn.layoutParams as FrameLayout.LayoutParams
-            if (landscape) {
-                lp.width = h
-                lp.height = w
-                contentColumn.rotation = 90f
-            } else {
-                lp.width = FrameLayout.LayoutParams.MATCH_PARENT
-                lp.height = FrameLayout.LayoutParams.MATCH_PARENT
-                contentColumn.rotation = 0f
-            }
-            contentColumn.layoutParams = lp
         }
     }
 

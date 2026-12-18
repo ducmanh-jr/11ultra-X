@@ -37,42 +37,25 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ducmanh.ultra11x.data.RearBatteryState
-import com.ducmanh.ultra11x.data.RearCallState
 import com.ducmanh.ultra11x.data.RearHubConfig
-import com.ducmanh.ultra11x.data.RearMediaState
-import com.ducmanh.ultra11x.data.RearNotificationItem
 import com.ducmanh.ultra11x.data.RearPage
 import java.util.Locale
 
 /**
- * Ceramic White Mi 11 Ultra camera-bump silhouette with live 126x294 rear display preview.
+ * Ceramic White Mi 11 Ultra camera-bump silhouette previewing the 3 add-on rear utilities.
  */
 @Composable
 fun CameraBumpPreview(
     config: RearHubConfig,
     displayPage: RearPage,
-    clockString: String,
-    notif: RearNotificationItem?,
-    media: RearMediaState,
     battery: RearBatteryState,
     torchOn: Boolean,
-    call: RearCallState?,
     onPreviewClick: () -> Unit
 ) {
     val accent = Color(config.accentColorHex)
-    val bgBitmap = remember(config.bgImagePath) {
-        config.bgImagePath?.let { path ->
-            try {
-                BitmapFactory.decodeFile(path)?.asImageBitmap()
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
     val qrBitmap = remember(config.qrImagePath) {
         config.qrImagePath?.let { path ->
             try {
@@ -81,6 +64,16 @@ fun CameraBumpPreview(
                 null
             }
         }
+    }
+
+    val previewBg = if (displayPage == RearPage.FILL_LIGHT) {
+        when (config.fillLightTone) {
+            1 -> Color(0xFFFFF7ED)
+            2 -> Color(0xFFF0F9FF)
+            else -> Color.White
+        }
+    } else {
+        Color.White
     }
 
     Surface(
@@ -163,7 +156,7 @@ fun CameraBumpPreview(
                                 color = Color(0xFF64748B)
                             )
                             Text(
-                                text = "ULTRA VISION",
+                                text = "ADD-ON HUB",
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF0284C7)
@@ -194,25 +187,11 @@ fun CameraBumpPreview(
                     .width(92.dp)
                     .height(206.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color.White)
+                    .background(previewBg)
                     .border(2.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
                     .clickable(onClick = onPreviewClick),
                 contentAlignment = Alignment.Center
             ) {
-                if (bgBitmap != null) {
-                    Image(
-                        bitmap = bgBitmap,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(0xB8FFFFFF))
-                    )
-                }
-
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -220,217 +199,138 @@ fun CameraBumpPreview(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (call != null) {
-                        Spacer(Modifier.height(4.dp))
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = call.appName,
-                                color = accent,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = call.callerName,
-                                color = Color(0xFF0F172A),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = call.statusText.ifBlank { "Đang gọi..." },
-                                color = Color(0xFF059669),
-                                fontSize = 9.sp
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        RearPage.entries.forEach { page ->
+                            Box(
+                                modifier = Modifier
+                                    .size(if (page == displayPage) 6.dp else 4.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (page == displayPage) accent else Color(0xFFCBD5E1)
+                                    )
                             )
                         }
-                        Spacer(Modifier.height(4.dp))
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            RearPage.entries.forEach { page ->
+                    }
+
+                    when (displayPage) {
+                        RearPage.ENERGY -> {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(if (page == displayPage) 6.dp else 4.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (page == displayPage) accent else Color(0xFFCBD5E1)
+                                    modifier = Modifier.size(56.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val ringColor = when {
+                                        battery.levelPercent >= 50 -> Color(0xFF059669)
+                                        battery.levelPercent >= 20 -> Color(0xFF0284C7)
+                                        else -> Color(0xFFEA580C)
+                                    }
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        drawArc(
+                                            color = Color(0xFFE2E8F0),
+                                            startAngle = -90f,
+                                            sweepAngle = 360f,
+                                            useCenter = false,
+                                            style = Stroke(width = 6.dp.toPx())
                                         )
+                                        drawArc(
+                                            color = ringColor,
+                                            startAngle = -90f,
+                                            sweepAngle = (battery.levelPercent / 100f) * 360f,
+                                            useCenter = false,
+                                            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                                        )
+                                    }
+                                    Text(
+                                        text = "${battery.levelPercent}%",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF0F172A)
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = String.format(
+                                        Locale.US,
+                                        "⚡%.1fW • %.0f°C",
+                                        battery.wattageWatts,
+                                        battery.tempCelsius
+                                    ),
+                                    color = Color(0xFF0F172A),
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (torchOn) "Đèn: BẬT" else "Năng lượng",
+                                    color = Color(0xFF64748B),
+                                    fontSize = 8.sp
                                 )
                             }
                         }
 
-                        when (displayPage) {
-                            RearPage.CLOCK -> {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = clockString,
-                                        color = Color(0xFF0F172A),
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Bold
+                        RearPage.QR -> {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (qrBitmap != null) {
+                                    Image(
+                                        bitmap = qrBitmap,
+                                        contentDescription = "Mã QR",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .size(68.dp)
+                                            .background(Color.White)
                                     )
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        text = config.customAodTagline.ifBlank { "11ultra-X" },
-                                        color = accent,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        text = "${battery.levelPercent}%",
-                                        color = Color(0xFF059669),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-
-                            RearPage.ENERGY -> {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(
-                                        modifier = Modifier.size(54.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        val ringColor = when {
-                                            battery.levelPercent >= 50 -> Color(0xFF059669)
-                                            battery.levelPercent >= 20 -> Color(0xFF0284C7)
-                                            else -> Color(0xFFEA580C)
-                                        }
-                                        Canvas(modifier = Modifier.fillMaxSize()) {
-                                            drawArc(
-                                                color = Color(0xFFE2E8F0),
-                                                startAngle = -90f,
-                                                sweepAngle = 360f,
-                                                useCenter = false,
-                                                style = Stroke(width = 6.dp.toPx())
-                                            )
-                                            drawArc(
-                                                color = ringColor,
-                                                startAngle = -90f,
-                                                sweepAngle = (battery.levelPercent / 100f) * 360f,
-                                                useCenter = false,
-                                                style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-                                            )
-                                        }
-                                        Text(
-                                            text = "${battery.levelPercent}%",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF0F172A)
-                                        )
-                                    }
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = String.format(
-                                            Locale.US,
-                                            "⚡%.1fW • %.0f°C",
-                                            battery.wattageWatts,
-                                            battery.tempCelsius
-                                        ),
-                                        color = Color(0xFF0F172A),
+                                        text = "Quét mã QR",
                                         fontSize = 8.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF475569)
                                     )
+                                } else {
                                     Text(
-                                        text = if (torchOn) "Đèn: BẬT" else "Chạm để đổi",
-                                        color = Color(0xFF64748B),
-                                        fontSize = 8.sp
-                                    )
-                                }
-                            }
-
-                            RearPage.NOTIFICATION -> {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = notif?.appName ?: "11ultra-X",
-                                        color = accent,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = notif?.title ?: "Tin nhắn mẫu",
-                                        color = Color(0xFF0F172A),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2
-                                    )
-                                    Text(
-                                        text = notif?.text ?: "Thông báo sẽ hiện ở đây",
-                                        color = Color(0xFF475569),
+                                        text = "Chưa chọn\nmã QR",
                                         fontSize = 9.sp,
                                         textAlign = TextAlign.Center,
-                                        maxLines = 3
+                                        color = Color(0xFF64748B)
                                     )
-                                }
-                            }
-
-                            RearPage.MEDIA -> {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = media.title,
-                                        color = Color(0xFF0F172A),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2
-                                    )
-                                    Text(
-                                        text = media.artist,
-                                        color = Color(0xFF64748B),
-                                        fontSize = 9.sp,
-                                        maxLines = 1
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        text = if (media.isPlaying) "⏮ ❚❚ ⏭" else "⏮ ▶ ⏭",
-                                        color = accent,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            }
-
-                            RearPage.QR -> {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    if (qrBitmap != null) {
-                                        Image(
-                                            bitmap = qrBitmap,
-                                            contentDescription = "Mã QR",
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier
-                                                .size(68.dp)
-                                                .background(Color.White)
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            text = "Quét mã QR",
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF475569)
-                                        )
-                                    } else {
-                                        Text(
-                                            text = "Chưa chọn\nmã QR",
-                                            fontSize = 9.sp,
-                                            textAlign = TextAlign.Center,
-                                            color = Color(0xFF64748B)
-                                        )
-                                    }
                                 }
                             }
                         }
 
-                        Text(
-                            text = "◀   ▶",
-                            fontSize = 8.sp,
-                            color = Color(0xFF94A3B8)
-                        )
+                        RearPage.FILL_LIGHT -> {
+                            val toneLabel = when (config.fillLightTone) {
+                                1 -> "Tông: Ấm"
+                                2 -> "Tông: Dịu"
+                                else -> "Tông: Trắng"
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "TRỢ SÁNG",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF475569)
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = toneLabel,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accent
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = if (torchOn) "Flash: BẬT" else "Flash: TẮT",
+                                    fontSize = 9.sp,
+                                    color = if (torchOn) Color(0xFFB45309) else Color(0xFF64748B)
+                                )
+                            }
+                        }
                     }
+
+                    Text(
+                        text = "◀   ▶",
+                        fontSize = 8.sp,
+                        color = Color(0xFF94A3B8)
+                    )
                 }
             }
         }

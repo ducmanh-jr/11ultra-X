@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -24,10 +23,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,13 +65,9 @@ fun PermissionHubScreen(
     var rootBusy by remember { mutableStateOf(false) }
     var rootResults by remember { mutableStateOf<List<Pair<String, Boolean>>>(emptyList()) }
     var rootActionMessage by remember { mutableStateOf<String?>(null) }
-    var showDisableSubscreenDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshTick) {
         suPresent = RootManager.isSuBinaryPresent()
-        if (suPresent && !rootGranted) {
-            // Keep explicit user click for su prompt; only inspect binary existence automatically.
-        }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -104,51 +96,6 @@ fun PermissionHubScreen(
     val hasMiSubscreen = remember(refreshTick) {
         PermissionNavigator.isMiSubscreenInstalled(context)
     }
-    val miSubscreenEnabled = remember(refreshTick) {
-        RootManager.isXiaomiSubscreenEnabled(context)
-    }
-
-    if (showDisableSubscreenDialog) {
-        AlertDialog(
-            onDismissRequest = { showDisableSubscreenDialog = false },
-            containerColor = Color.White,
-            titleContentColor = Color(0xFF0F172A),
-            textContentColor = Color(0xFF334155),
-            title = {
-                Text("Vô hiệu hóa màn hình phụ gốc?", fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Text(
-                    "Thao tác này sẽ tạm tắt gói hệ thống com.xiaomi.misubscreenui để tránh xung đột cảm biến và giao diện với 11ultra-X. Bạn có thể bật lại bất cứ lúc nào."
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDisableSubscreenDialog = false
-                        scope.launch {
-                            rootBusy = true
-                            val res = RootManager.setXiaomiSubscreenEnabled(false)
-                            rootActionMessage = if (res.ok) {
-                                "Đã vô hiệu hóa màn hình phụ gốc Xiaomi."
-                            } else {
-                                "Không tắt được: ${res.output}"
-                            }
-                            rootBusy = false
-                            refreshTick++
-                        }
-                    }
-                ) {
-                    Text("Vô hiệu hóa")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDisableSubscreenDialog = false }) {
-                    Text("Hủy")
-                }
-            }
-        )
-    }
 
     LazyColumn(
         modifier = Modifier
@@ -166,7 +113,7 @@ fun PermissionHubScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Cấp nhanh toàn bộ quyền qua Root (nếu máy đã root) hoặc mở từng trang Cài đặt HyperOS.",
+                text = "Cấp nhanh toàn bộ quyền qua Root hoặc mở từng trang Cài đặt HyperOS.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(0xFF64748B)
             )
@@ -237,7 +184,7 @@ fun PermissionHubScreen(
                         }
                     } else {
                         Text(
-                            text = "Dùng quyền Root để tự động cấp tất cả quyền hệ thống chỉ bằng 1 chạm và kiểm soát gói màn hình phụ gốc.",
+                            text = "Dùng quyền Root để tự động cấp tất cả quyền cho 11ultra-X chỉ bằng 1 chạm.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF475569)
                         )
@@ -317,77 +264,6 @@ fun PermissionHubScreen(
                                 }
                             }
                         }
-
-                        if (rootGranted && hasMiSubscreen) {
-                            Spacer(Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Vô hiệu hóa màn hình phụ gốc Xiaomi",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF0F172A)
-                                    )
-                                    Text(
-                                        text = "Tắt gói com.xiaomi.misubscreenui (có thể bật lại)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF64748B)
-                                    )
-                                }
-                                val isDisabled = miSubscreenEnabled == false
-                                Switch(
-                                    checked = isDisabled,
-                                    enabled = !rootBusy,
-                                    onCheckedChange = { disable ->
-                                        if (disable) {
-                                            showDisableSubscreenDialog = true
-                                        } else {
-                                            scope.launch {
-                                                rootBusy = true
-                                                val res = RootManager.setXiaomiSubscreenEnabled(true)
-                                                rootActionMessage = if (res.ok) {
-                                                    "Đã bật lại màn hình phụ gốc Xiaomi."
-                                                } else {
-                                                    "Không bật lại được: ${res.output}"
-                                                }
-                                                rootBusy = false
-                                                refreshTick++
-                                            }
-                                        }
-                                    },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = Color(0xFF0284C7),
-                                        uncheckedThumbColor = Color.White,
-                                        uncheckedTrackColor = Color(0xFFCBD5E1),
-                                        uncheckedBorderColor = Color(0xFFCBD5E1)
-                                    )
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedButton(
-                                enabled = !rootBusy,
-                                onClick = {
-                                    scope.launch {
-                                        rootBusy = true
-                                        val res = RootManager.restartXiaomiSubscreen()
-                                        rootActionMessage = if (res.ok) {
-                                            "Đã khởi động lại com.xiaomi.misubscreenui."
-                                        } else {
-                                            "Lỗi force-stop: ${res.output}"
-                                        }
-                                        rootBusy = false
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Khởi động lại màn hình phụ gốc")
-                            }
-                        }
                     }
                 }
             }
@@ -419,30 +295,6 @@ fun PermissionHubScreen(
                     }
                 }
             )
-        }
-
-        item {
-            OutlinedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.outlinedCardColors(containerColor = Color(0xFFF0F9FF)),
-                border = BorderStroke(1.dp, Color(0xFFBAE6FD))
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "Vì sao bản này gỡ Overlay & Đọc thông báo?",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0369A1)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Google Play Protect tại Việt Nam tự động chặn cài đặt APK ngoài qua trình duyệt nếu tệp có khai báo quyền Đọc thông báo hoặc Hiện trên ứng dụng khác. Bản v1.1.1 gỡ 2 quyền này để bạn cài thẳng mượt mà như v1.0.0; mọi tính năng hiển thị trên màn phụ (Cảm biến lật/lắc, Năng lượng, QR, Usage Access, Chế độ ngủ, Root) vẫn hoạt động trực tiếp khi mở app.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF334155)
-                    )
-                }
-            }
         }
 
         item {
@@ -491,6 +343,7 @@ fun PermissionHubScreen(
             )
         }
 
+        // Shortcut to Xiaomi stock subscreen settings for parallel usage
         item {
             OutlinedCard(
                 shape = RoundedCornerShape(20.dp),
@@ -507,7 +360,7 @@ fun PermissionHubScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = if (hasMiSubscreen) {
-                            "Đã tìm thấy gói hệ thống com.xiaomi.misubscreenui. Bấm để mở nhanh cài đặt gốc."
+                            "11ultra-X chạy song song với màn hình phụ mặc định Xiaomi. Bấm để mở nhanh cài đặt đồng hồ/ảnh gốc."
                         } else {
                             "Không phát hiện com.xiaomi.misubscreenui."
                         },

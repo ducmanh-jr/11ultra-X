@@ -18,13 +18,13 @@ import android.view.Display
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import com.ducmanh.ultra11x.data.RearAlert
+import com.ducmanh.ultra11x.data.RearBatteryState
 import com.ducmanh.ultra11x.data.RearHubConfig
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.data.RearPage
 import com.ducmanh.ultra11x.data.WakeReason
 import com.ducmanh.ultra11x.data.WakeRequest
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
-import com.ducmanh.ultra11x.service.RearNotificationListenerService
 import com.ducmanh.ultra11x.service.RearToolsController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -56,7 +56,6 @@ class RearDisplayEngine(
     private var tickerJob: Job? = null
     private var renderJob: Job? = null
     private var wakeCollectJob: Job? = null
-    private var callCollectJob: Job? = null
     private var appPollJob: Job? = null
     private var alertClearJob: Job? = null
     private val extraCollectJobs = mutableListOf<Job>()
@@ -66,7 +65,6 @@ class RearDisplayEngine(
     private var lastObservedTimeoutSec: Int? = null
     private var lastObservedDisplayOverride: Int? = null
 
-    // Sensor state
     private var accelRegistered = false
     private var proxRegistered = false
     private var isProximityNear = false
@@ -76,10 +74,7 @@ class RearDisplayEngine(
     private var shakeFirstPeakMs = 0L
     private var lastShakeWakeMs = 0L
 
-    // App launch polling state
     private var lastForegroundPkg: String? = null
-
-    // Battery alert state
     private var lastOverheatAlertMs = 0L
     private var fullChargeNotified = false
 
@@ -167,7 +162,6 @@ class RearDisplayEngine(
         tickerJob?.cancel()
         renderJob?.cancel()
         wakeCollectJob?.cancel()
-        callCollectJob?.cancel()
         appPollJob?.cancel()
         appPollJob = null
         alertClearJob?.cancel()
@@ -185,15 +179,12 @@ class RearDisplayEngine(
         }
         toolsController.unregister()
         RearHubRepository.setRearServiceRunning(false)
-        RearHubRepository.setStatusLog("Màn hình phụ đã tắt.")
+        RearHubRepository.setStatusLog("Đã trả màn hình phụ về mặc định Xiaomi.")
     }
 
     fun wake(request: WakeRequest) {
         val cfg = RearHubRepository.config.value
-        if (request.reason != WakeReason.MANUAL &&
-            request.reason != WakeReason.CALL &&
-            isInBedtime(cfg)
-        ) {
+        if (request.reason != WakeReason.MANUAL && isInBedtime(cfg)) {
             return
         }
 
@@ -209,7 +200,7 @@ class RearDisplayEngine(
         isSleepingByTimeout = true
         detachPresentation()
         RearHubRepository.setActivePage(RearHubRepository.config.value.selectedPage)
-        RearHubRepository.setStatusLog("Màn hình phụ đang nghỉ (chờ sự kiện đánh thức).")
+        RearHubRepository.setStatusLog("Đã trả màn hình phụ về mặc định Xiaomi.")
     }
 
     fun refreshOnly() {
@@ -225,28 +216,15 @@ class RearDisplayEngine(
             }
         }
 
-        callCollectJob = scope.launch {
-            var hadCall = false
-            RearHubRepository.callState.collect { call ->
-                if (call != null) {
-                    hadCall = true
-                    wake(WakeRequest(WakeReason.CALL))
-                } else if (hadCall) {
-                    hadCall = false
-                    scheduleTimeoutReset()
-                }
-            }
-        }
-
         renderJob = scope.launch {
             combine(
                 RearHubRepository.config,
                 RearHubRepository.activePage,
-                RearHubRepository.latestNotification,
-                RearHubRepository.mediaState,
-                RearHubRepository.batteryState
-            ) { config, page, notif, media, battery ->
-                CoreSnap(config, page, notif, media, battery)
+                RearHubRepository.batteryState,
+                RearHubRepository.torchEnabled,
+                RearHubRepository.alert
+            ) { config, page, battery, torch, alert ->
+                CoreSnap(config, page, battery, torch, alert)
             }.collect { snap ->
                 val cfg = snap.config
                 if (cfg.timeoutSeconds != lastObservedTimeoutSec) {
@@ -265,16 +243,6 @@ class RearDisplayEngine(
                 renderCurrentSnapshot()
             }
         }
-
-        extraCollectJobs.add(scope.launch {
-            RearHubRepository.torchEnabled.collect { renderCurrentSnapshot() }
-        })
-        extraCollectJobs.add(scope.launch {
-            RearHubRepository.callState.collect { renderCurrentSnapshot() }
-        })
-        extraCollectJobs.add(scope.launch {
-            RearHubRepository.alert.collect { renderCurrentSnapshot() }
-        })
     }
 
     private fun startTicker() {
@@ -324,9 +292,7 @@ class RearDisplayEngine(
                 )
             }
         } else if (!needProx && proxRegistered) {
-            sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { prox ->
-                sensorManager.unregisterListener(sensorListener, prox)
-            }
+            sensorManager.unregisterListener(sensorListener, sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY))
             proxRegistered = false
             isProximityNear = false
         }
@@ -431,7 +397,7 @@ class RearDisplayEngine(
             val page = if (cfg.appWakeShowQr && !cfg.qrImagePath.isNullOrBlank()) {
                 RearPage.QR
             } else {
-                RearPage.CLOCK
+                RearPage.ENERGY
             }
             wake(WakeRequest(WakeReason.APP, page))
         }
@@ -549,11 +515,8 @@ class RearDisplayEngine(
         presentation?.render(
             config = RearHubRepository.config.value,
             page = RearHubRepository.activePage.value,
-            notif = RearHubRepository.latestNotification.value,
-            media = RearHubRepository.mediaState.value,
             battery = RearHubRepository.batteryState.value,
             torchOn = RearHubRepository.torchEnabled.value,
-            call = RearHubRepository.callState.value,
             alert = RearHubRepository.alert.value,
             shiftX = burnInShiftX,
             shiftY = burnInShiftY
@@ -563,8 +526,7 @@ class RearDisplayEngine(
     private fun scheduleTimeoutReset() {
         timeoutJob?.cancel()
         val cfg = RearHubRepository.config.value
-        if (cfg.timeoutSeconds <= 0) return
-        if (RearHubRepository.callState.value != null || isFlippedFaceDown) return
+        if (cfg.timeoutSeconds <= 0 || isFlippedFaceDown) return
         timeoutJob = scope.launch {
             delay(cfg.timeoutSeconds * 1000L)
             sleep()
@@ -586,19 +548,15 @@ class RearDisplayEngine(
 
     override fun onSwipeNextPage() = RearHubRepository.nextPage()
     override fun onSwipePrevPage() = RearHubRepository.prevPage()
-    override fun onPlayPause() = RearNotificationListenerService.playPause()
-    override fun onNextTrack() = RearNotificationListenerService.skipNext()
-    override fun onPrevTrack() = RearNotificationListenerService.skipPrevious()
-    override fun onDismissNotification(key: String?) =
-        RearNotificationListenerService.dismissNotification(key)
     override fun onToggleTorch() = toolsController.toggleTorch()
+    override fun onCycleFillLightTone() = RearHubRepository.cycleFillLightTone()
     override fun onUserInteractionWake() = scheduleTimeoutReset()
 
     private data class CoreSnap(
         val config: RearHubConfig,
         val page: RearPage,
-        val notif: com.ducmanh.ultra11x.data.RearNotificationItem?,
-        val media: com.ducmanh.ultra11x.data.RearMediaState,
-        val battery: com.ducmanh.ultra11x.data.RearBatteryState
+        val battery: RearBatteryState,
+        val torch: Boolean,
+        val alert: RearAlert?
     )
 }

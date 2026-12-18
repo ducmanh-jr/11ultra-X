@@ -13,7 +13,6 @@ import android.os.Process
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
-import com.ducmanh.ultra11x.service.RearNotificationListenerService
 
 object PermissionNavigator {
 
@@ -32,15 +31,6 @@ object PermissionNavigator {
 
     fun canRequestPackageInstalls(context: Context): Boolean {
         return context.packageManager.canRequestPackageInstalls()
-    }
-
-    fun isNotificationListenerEnabled(context: Context): Boolean {
-        val cn = ComponentName(context, RearNotificationListenerService::class.java)
-        val flat = Settings.Secure.getString(
-            context.contentResolver,
-            "enabled_notification_listeners"
-        ) ?: return false
-        return flat.split(':').any { it.equals(cn.flattenToString(), ignoreCase = true) }
     }
 
     fun hasUsageAccess(context: Context): Boolean {
