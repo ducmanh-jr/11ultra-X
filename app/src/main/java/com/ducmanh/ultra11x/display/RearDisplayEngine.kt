@@ -1,5 +1,6 @@
 package com.ducmanh.ultra11x.display
 
+import android.app.Activity
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.BroadcastReceiver
@@ -48,6 +49,7 @@ class RearDisplayEngine(
 
     private var presentation: RearSubscreenPresentation? = null
     private var attachedDisplayId: Int? = null
+    private var isRunning = false
     private var isSleepingByTimeout = false
 
     private var timeoutJob: Job? = null
@@ -57,6 +59,7 @@ class RearDisplayEngine(
     private var callCollectJob: Job? = null
     private var appPollJob: Job? = null
     private var alertClearJob: Job? = null
+    private val extraCollectJobs = mutableListOf<Job>()
 
     private var burnInShiftX = 0f
     private var burnInShiftY = 0f
@@ -134,6 +137,10 @@ class RearDisplayEngine(
     }
 
     fun start() {
+        if (isRunning) return
+        isRunning = true
+        RearHubRepository.setRearServiceRunning(true)
+
         toolsController.register()
         displayManager.registerDisplayListener(displayListener, null)
         ContextCompat.registerReceiver(
@@ -154,13 +161,18 @@ class RearDisplayEngine(
     }
 
     fun stop() {
+        if (!isRunning) return
+        isRunning = false
         timeoutJob?.cancel()
         tickerJob?.cancel()
         renderJob?.cancel()
         wakeCollectJob?.cancel()
         callCollectJob?.cancel()
         appPollJob?.cancel()
+        appPollJob = null
         alertClearJob?.cancel()
+        extraCollectJobs.forEach { it.cancel() }
+        extraCollectJobs.clear()
         unregisterSensors()
         detachPresentation()
         try {
@@ -172,7 +184,8 @@ class RearDisplayEngine(
         } catch (_: Exception) {
         }
         toolsController.unregister()
-        RearHubRepository.setStatusLog("Dịch vụ màn hình phụ đã dừng.")
+        RearHubRepository.setRearServiceRunning(false)
+        RearHubRepository.setStatusLog("Màn hình phụ đã tắt.")
     }
 
     fun wake(request: WakeRequest) {
@@ -253,15 +266,15 @@ class RearDisplayEngine(
             }
         }
 
-        scope.launch {
+        extraCollectJobs.add(scope.launch {
             RearHubRepository.torchEnabled.collect { renderCurrentSnapshot() }
-        }
-        scope.launch {
+        })
+        extraCollectJobs.add(scope.launch {
             RearHubRepository.callState.collect { renderCurrentSnapshot() }
-        }
-        scope.launch {
+        })
+        extraCollectJobs.add(scope.launch {
             RearHubRepository.alert.collect { renderCurrentSnapshot() }
-        }
+        })
     }
 
     private fun startTicker() {
@@ -474,7 +487,7 @@ class RearDisplayEngine(
         RearHubRepository.setDisplays(list)
         if (isSleepingByTimeout) return
 
-        if (!Settings.canDrawOverlays(context)) {
+        if (context !is Activity && !Settings.canDrawOverlays(context)) {
             detachPresentation()
             RearHubRepository.setStatusLog("Thiếu quyền Hiện trên ứng dụng khác")
             return
@@ -496,12 +509,16 @@ class RearDisplayEngine(
     private fun attachPresentation(display: Display) {
         detachPresentation()
         try {
-            val dctx = context.createDisplayContext(display)
-            val wctx = dctx.createWindowContext(
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                null
-            )
-            val pres = RearSubscreenPresentation(wctx, display, this)
+            val pres = if (context is Activity) {
+                RearSubscreenPresentation(context, display, this)
+            } else {
+                val dctx = context.createDisplayContext(display)
+                val wctx = dctx.createWindowContext(
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    null
+                )
+                RearSubscreenPresentation(wctx, display, this)
+            }
             pres.show()
             presentation = pres
             attachedDisplayId = display.displayId

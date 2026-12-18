@@ -76,7 +76,6 @@ import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.data.RearPage
 import com.ducmanh.ultra11x.display.RearDisplayInspector
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
-import com.ducmanh.ultra11x.service.RearDisplayService
 import com.ducmanh.ultra11x.ui.components.PillSelector
 import com.ducmanh.ultra11x.ui.components.SettingNavRow
 import com.ducmanh.ultra11x.ui.components.SettingSwitchRow
@@ -89,7 +88,11 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(
+    onToggleMaster: (Boolean) -> Unit,
+    onWakeNow: () -> Unit,
+    onRefreshDisplay: () -> Unit
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -250,14 +253,7 @@ fun SettingsScreen() {
                         }
                         Switch(
                             checked = config.masterEnabled,
-                            onCheckedChange = { enabled ->
-                                RearHubRepository.updateConfig { it.copy(masterEnabled = enabled) }
-                                if (enabled) {
-                                    RearDisplayService.start(context)
-                                } else {
-                                    RearDisplayService.stop(context)
-                                }
-                            },
+                            onCheckedChange = onToggleMaster,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
                                 checkedTrackColor = Color(0xFF0284C7),
@@ -270,14 +266,7 @@ fun SettingsScreen() {
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = {
-                                if (!config.masterEnabled) {
-                                    RearHubRepository.updateConfig { it.copy(masterEnabled = true) }
-                                    RearDisplayService.start(context)
-                                } else {
-                                    RearDisplayService.wake(context)
-                                }
-                            },
+                            onClick = onWakeNow,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF0284C7),
@@ -287,12 +276,7 @@ fun SettingsScreen() {
                             Text("Bật sáng ngay")
                         }
                         OutlinedButton(
-                            onClick = {
-                                RearHubRepository.setDisplays(RearDisplayInspector.listDisplays(context))
-                                if (serviceRunning) {
-                                    RearDisplayService.refresh(context)
-                                }
-                            },
+                            onClick = onRefreshDisplay,
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("Quét lại")
@@ -536,7 +520,7 @@ fun SettingsScreen() {
                 SettingSwitchRow(
                     icon = Icons.Outlined.Call,
                     title = "Cuộc gọi đến & Đang gọi",
-                    subtitle = "Hiển thị tên người gọi và thời lượng",
+                    subtitle = "Cần bản Full cài qua USB để đọc thông báo hệ thống",
                     checked = config.wakeOnCall,
                     onCheckedChange = { v ->
                         RearHubRepository.updateConfig { it.copy(wakeOnCall = v) }
@@ -546,7 +530,7 @@ fun SettingsScreen() {
                 SettingSwitchRow(
                     icon = Icons.Outlined.Notifications,
                     title = "Thông báo mới",
-                    subtitle = "Sáng khi có tin nhắn đến",
+                    subtitle = "Cần bản Full cài qua USB để đọc thông báo hệ thống",
                     checked = config.wakeOnNotification,
                     onCheckedChange = { v ->
                         RearHubRepository.updateConfig { it.copy(wakeOnNotification = v) }
@@ -732,9 +716,7 @@ fun SettingsScreen() {
                                             targetDisplayIdOverride = if (isOverride) null else d.displayId
                                         )
                                     }
-                                    if (serviceRunning) {
-                                        RearDisplayService.refresh(context)
-                                    }
+                                    onRefreshDisplay()
                                 }
                             }
                             .padding(vertical = 4.dp),

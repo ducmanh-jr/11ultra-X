@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
-import com.ducmanh.ultra11x.service.RearNotificationListenerService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -68,13 +67,10 @@ object RootManager {
 
     suspend fun grantAll(context: Context): List<Pair<String, Boolean>> {
         val pkg = context.packageName
-        val listener = "$pkg/${RearNotificationListenerService::class.java.name}"
         val commands = listOf(
-            "Hiện trên ứng dụng khác" to "appops set $pkg SYSTEM_ALERT_WINDOW allow",
             "Truy cập dữ liệu sử dụng" to "appops set $pkg GET_USAGE_STATS allow",
             "Cài ứng dụng (OTA)" to "appops set $pkg REQUEST_INSTALL_PACKAGES allow",
             "Thông báo" to "pm grant $pkg android.permission.POST_NOTIFICATIONS",
-            "Đọc thông báo" to "cmd notification allow_listener $listener",
             "Cài đặt bị hạn chế" to "appops set $pkg ACCESS_RESTRICTED_SETTINGS allow",
             "Chạy nền" to "cmd appops set $pkg RUN_IN_BACKGROUND allow; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow",
             "Bỏ tối ưu pin" to "dumpsys deviceidle whitelist +$pkg"

@@ -95,12 +95,6 @@ fun PermissionHubScreen(
     val hasPostNotif = remember(refreshTick) {
         PermissionNavigator.hasPostNotificationPermission(context)
     }
-    val canOverlay = remember(refreshTick) {
-        PermissionNavigator.canDrawOverlays(context)
-    }
-    val hasNotifListener = remember(refreshTick) {
-        PermissionNavigator.isNotificationListenerEnabled(context)
-    }
     val hasUsageAccess = remember(refreshTick) {
         PermissionNavigator.hasUsageAccess(context)
     }
@@ -416,7 +410,7 @@ fun PermissionHubScreen(
         item {
             AutoStatusCard(
                 title = "1. Quyền hiện thông báo",
-                description = "Giữ dịch vụ màn hình phụ chạy ổn định ở nền.",
+                description = "Cho phép ứng dụng hiển thị thông báo và trạng thái cập nhật.",
                 granted = hasPostNotif,
                 buttonLabel = "Cấp quyền ngay",
                 onClick = {
@@ -428,28 +422,32 @@ fun PermissionHubScreen(
         }
 
         item {
-            AutoStatusCard(
-                title = "2. Hiện trên các ứng dụng khác (Overlay)",
-                description = "Bắt buộc để hiển thị giao diện lên màn hình phụ từ dịch vụ chạy nền.",
-                granted = canOverlay,
-                buttonLabel = "Mở cấp quyền Overlay",
-                onClick = { PermissionNavigator.openOverlayPermission(context) }
-            )
+            OutlinedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.outlinedCardColors(containerColor = Color(0xFFF0F9FF)),
+                border = BorderStroke(1.dp, Color(0xFFBAE6FD))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "Vì sao bản này gỡ Overlay & Đọc thông báo?",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0369A1)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Google Play Protect tại Việt Nam tự động chặn cài đặt APK ngoài qua trình duyệt nếu tệp có khai báo quyền Đọc thông báo hoặc Hiện trên ứng dụng khác. Bản v1.1.1 gỡ 2 quyền này để bạn cài thẳng mượt mà như v1.0.0; mọi tính năng hiển thị trên màn phụ (Cảm biến lật/lắc, Năng lượng, QR, Usage Access, Chế độ ngủ, Root) vẫn hoạt động trực tiếp khi mở app.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF334155)
+                    )
+                }
+            }
         }
 
         item {
             AutoStatusCard(
-                title = "3. Đọc thông báo, Cuộc gọi & Điều khiển nhạc",
-                description = "Nhận thông báo từ Zalo/Messenger, hiển thị cuộc gọi đến và điều khiển nhạc.",
-                granted = hasNotifListener,
-                buttonLabel = "Mở Quyền thông báo",
-                onClick = { PermissionNavigator.openNotificationAccess(context) }
-            )
-        }
-
-        item {
-            AutoStatusCard(
-                title = "4. Truy cập dữ liệu sử dụng (Usage Access)",
+                title = "2. Truy cập dữ liệu sử dụng (Usage Access)",
                 description = "Nhận biết khi bạn mở app Ngân hàng hoặc app đã chọn để tự bật màn hình phụ.",
                 granted = hasUsageAccess,
                 buttonLabel = "Mở Truy cập sử dụng",
@@ -459,7 +457,7 @@ fun PermissionHubScreen(
 
         item {
             AutoStatusCard(
-                title = "5. Cài đặt bản cập nhật từ GitHub (OTA)",
+                title = "3. Cài đặt bản cập nhật từ GitHub (OTA)",
                 description = "Cho phép 11ultra-X tự mở trình cài đặt APK khi có phiên bản mới.",
                 granted = canInstallUnknown,
                 buttonLabel = "Cho phép nguồn không xác định",
@@ -469,7 +467,7 @@ fun PermissionHubScreen(
 
         item {
             ManualCheckCard(
-                title = "6. HyperOS: Tự khởi chạy (Autostart)",
+                title = "4. HyperOS: Tự khởi chạy (Autostart)",
                 description = "Mở trình bảo mật Xiaomi để cho phép 11ultra-X tự khởi chạy.",
                 buttonLabel = "Mở Autostart Xiaomi",
                 checked = config.manualAutostartAck,
@@ -482,7 +480,7 @@ fun PermissionHubScreen(
 
         item {
             ManualCheckCard(
-                title = "7. HyperOS: Quyền khác (Pop-up & Màn hình khóa)",
+                title = "5. HyperOS: Quyền khác (Pop-up & Màn hình khóa)",
                 description = "Cho phép hiển thị pop-up chạy nền và trên màn hình khóa.",
                 buttonLabel = "Mở Quyền khác Xiaomi",
                 checked = config.manualOtherPermAck,
