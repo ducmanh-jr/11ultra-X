@@ -1069,14 +1069,20 @@ object RearDisplayEngine {
 
         if (reason == "Bật thủ công") {
             RearHubRepository.requestDismissIcon()
+            delay(120L)
         }
         lastWakeMs = now
-        val res = RootManager.wakeRearDisplayOnly(target.displayId)
-        if (!res.ok) {
+        val mode = target.mode
+        val tapRes = RootManager.doubleTapRearDisplayOnly(
+            rearDisplayId = target.displayId,
+            centerX = mode.physicalWidth / 2,
+            centerY = mode.physicalHeight / 2
+        )
+        if (!tapRes.ok) {
             if (!ShizukuBridge.isReady()) {
                 RearHubRepository.setRootReady(false)
             }
-            val detail = res.output.ifBlank { "exit=${res.exitCode}" }
+            val detail = tapRes.output.ifBlank { "exit=${tapRes.exitCode}" }
             val errMsg = "Chưa bật được màn phụ ID=${target.displayId}: $detail"
             RearHubRepository.setStatusLog(errMsg)
             if (reason == "Bật thủ công") {
@@ -1086,16 +1092,11 @@ object RearDisplayEngine {
         }
 
         RearHubRepository.setRootReady(true)
-        delay(250L)
+        delay(280L)
 
         var state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
         if (state != Display.STATE_ON) {
-            val mode = target.mode
-            RootManager.doubleTapRearDisplayOnly(
-                rearDisplayId = target.displayId,
-                centerX = mode.physicalWidth / 2,
-                centerY = mode.physicalHeight / 2
-            )
+            RootManager.wakeRearDisplayOnly(target.displayId)
             delay(250L)
             state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
         }
