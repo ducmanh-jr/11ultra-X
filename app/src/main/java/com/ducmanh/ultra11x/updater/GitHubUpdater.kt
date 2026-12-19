@@ -108,9 +108,9 @@ object GitHubUpdater {
         onProgress: (Int) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
+        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val outFile = File(updatesDir, "11ultra-X-update.apk")
         try {
-            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            val outFile = File(updatesDir, "11ultra-X-update.apk")
             if (outFile.exists()) outFile.delete()
 
             conn = (URL(downloadUrl).openConnection() as HttpURLConnection).apply {
@@ -139,26 +139,39 @@ object GitHubUpdater {
                     }
                 }
             }
+            if (outFile.length() < 100_000L) {
+                outFile.delete()
+                return@withContext Result.failure(IllegalStateException("File APK tải về không hợp lệ hoặc chưa đủ dung lượng"))
+            }
             onProgress(100)
             Result.success(outFile)
         } catch (e: Exception) {
+            try {
+                if (outFile.exists()) outFile.delete()
+            } catch (_: Exception) {
+            }
             Result.failure(e)
         } finally {
             conn?.disconnect()
         }
     }
 
-    fun installDownloadedApk(context: Context, apkFile: File) {
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            apkFile
-        )
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    fun installDownloadedApk(context: Context, apkFile: File): Result<Unit> {
+        return try {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(intent)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
-        context.startActivity(intent)
     }
 
     private fun normalizeVersion(raw: String): String {

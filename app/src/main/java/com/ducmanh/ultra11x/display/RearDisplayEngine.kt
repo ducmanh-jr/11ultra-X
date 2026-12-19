@@ -5,11 +5,17 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.hardware.display.DisplayManager
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.Display
 import android.widget.Toast
 import com.ducmanh.ultra11x.data.AppWakeMode
+import com.ducmanh.ultra11x.data.BankBlockReason
 import com.ducmanh.ultra11x.data.RearHubConfig
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
@@ -23,6 +29,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 object RearDisplayEngine {
 
@@ -33,6 +41,7 @@ object RearDisplayEngine {
     private lateinit var usageStatsManager: UsageStatsManager
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val debugToggleMutex = Mutex()
 
     private var configJob: Job? = null
     private var shizukuStateJob: Job? = null
@@ -43,8 +52,10 @@ object RearDisplayEngine {
     private var lastIconLaunchMs = 0L
     private var lastIconPkg: String? = null
     private var lastForegroundPkg: String? = null
+    private var lastResumedTimestamp = 0L
     private var hasSeededForegroundPkg = false
     private var lastObservedShizukuState: ShizukuState? = null
+    private var autoGrantAttempted = false
     private val lastDisplayStates = mutableMapOf<Int, Int>()
 
     private val baseHomePackages = setOf(
@@ -57,8 +68,25 @@ object RearDisplayEngine {
         "com.android.systemui",
         "com.xiaomi.misubscreenui",
         "com.android.permissioncontroller",
-        "com.google.android.inputmethod.latin"
+        "com.google.android.inputmethod.latin",
+        "com.miui.securityadd",
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.miui.notification",
+        "com.xiaomi.xmsf"
     )
+
+    private val debugSettingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            if (!initialized) return
+            val status = PermissionNavigator.readDevDebugStatus(appContext)
+            RearHubRepository.setDevDebugStatus(status)
+            RearHubRepository.setHasOneTapPermission(
+                PermissionNavigator.hasWriteSecureSettings(appContext)
+            )
+            BankModeWidgetProvider.updateAll(appContext)
+        }
+    }
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {
@@ -116,6 +144,18 @@ object RearDisplayEngine {
         }
         displayManager.registerDisplayListener(displayListener, null)
 
+        try {
+            val cr = appContext.contentResolver
+            listOf(
+                Settings.Global.getUriFor(Settings.Global.ADB_ENABLED),
+                Settings.Global.getUriFor("adb_wifi_enabled"),
+                Settings.Global.getUriFor(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED)
+            ).forEach { uri ->
+                if (uri != null) cr.registerContentObserver(uri, false, debugSettingsObserver)
+            }
+        } catch (_: Exception) {
+        }
+
         configJob = scope.launch {
             RearHubRepository.config.collect { cfg ->
                 evaluateAppWatcher(cfg)
@@ -130,13 +170,36 @@ object RearDisplayEngine {
             ShizukuBridge.state.collect { st ->
                 val prev = lastObservedShizukuState
                 lastObservedShizukuState = st
-                if (st == ShizukuState.READY && prev != ShizukuState.READY) {
+                if (st != ShizukuState.READY) {
+                    autoGrantAttempted = false
+                    RearHubRepository.setHasOneTapPermission(
+                        PermissionNavigator.hasWriteSecureSettings(appContext)
+                    )
+                } else if (prev != ShizukuState.READY) {
                     RearHubRepository.setRootReady(true)
                     val timeoutMs = RootManager.readSystemSubscreenTimeoutMs(appContext)
                     RearHubRepository.setSystemTimeoutMs(timeoutMs)
                     RearHubRepository.setStatusLog(
                         "Shizuku đã sẵn sàng (không cần Root). Bạn có thể đổi thời gian sáng hoặc bật màn phụ ngay."
                     )
+                    val hasNow = PermissionNavigator.hasWriteSecureSettings(appContext)
+                    RearHubRepository.setHasOneTapPermission(hasNow)
+                    // Silently auto-grant WRITE_SECURE_SETTINGS once per Shizuku session
+                    if (!autoGrantAttempted && !hasNow) {
+                        autoGrantAttempted = true
+                        val res = RootManager.grantWriteSecureSettings(appContext)
+                        if (res.ok) delay(150L)
+                        val grantedAfter = PermissionNavigator.hasWriteSecureSettings(appContext)
+                        RearHubRepository.setHasOneTapPermission(grantedAfter)
+                        if (grantedAfter) {
+                            RearHubRepository.setBankActionFeedback("✓ Đã tự cấp quyền bật/tắt 1 chạm!")
+                            Toast.makeText(
+                                appContext,
+                                "✓ Đã tự cấp quyền bật/tắt 1 chạm!",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
                 }
             }
         }
@@ -147,6 +210,9 @@ object RearDisplayEngine {
     fun refreshStatus(probeRoot: Boolean = false) {
         if (!initialized) return
         RearHubRepository.setDevDebugStatus(PermissionNavigator.readDevDebugStatus(appContext))
+        RearHubRepository.setHasOneTapPermission(
+            PermissionNavigator.hasWriteSecureSettings(appContext)
+        )
         BankModeWidgetProvider.updateAll(appContext)
         val list = RearDisplayInspector.listDisplays(appContext)
         RearHubRepository.setDisplays(list)
@@ -192,7 +258,6 @@ object RearDisplayEngine {
 
     fun applyTimeoutSeconds(seconds: Int) {
         if (!initialized) return
-        RearHubRepository.updateConfig { it.copy(timeoutSeconds = seconds) }
         val ms = if (seconds == 0) 2_147_483_647L else seconds * 1000L
 
         scope.launch {
@@ -201,6 +266,7 @@ object RearDisplayEngine {
             RearHubRepository.setSystemTimeoutMs(actual)
 
             if (res.ok) {
+                RearHubRepository.updateConfig { it.copy(timeoutSeconds = seconds) }
                 RearHubRepository.setRootReady(true)
                 RearHubRepository.setStatusLog(
                     "Đã đổi thời gian sáng màn phụ thành ${formatTimeoutLabel(seconds)} (subscreen_display_time=${actual ?: ms} ms)."
@@ -210,9 +276,9 @@ object RearDisplayEngine {
                     RearHubRepository.setRootReady(false)
                 }
                 val detail = res.output.ifBlank { "exit=${res.exitCode}" }
-                RearHubRepository.setStatusLog(
-                    "Không ghi được cài đặt hệ thống (cần kết nối Shizuku không cần Root ở tab Cấp quyền). Lỗi: $detail"
-                )
+                val msg = "Chưa đổi được thời gian sáng: $detail"
+                RearHubRepository.setStatusLog(msg)
+                Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -264,8 +330,8 @@ object RearDisplayEngine {
         }
     }
 
-    suspend fun activateBankMode(reason: String = "Thủ công"): Boolean {
-        if (!initialized) return false
+    suspend fun activateBankMode(reason: String = "Thủ công"): Boolean = debugToggleMutex.withLock {
+        if (!initialized) return@withLock false
         RearHubRepository.requestDismissIcon()
         keepAwakeJob?.cancel()
         keepAwakeJob = null
@@ -275,7 +341,7 @@ object RearDisplayEngine {
         if (before.isBankSafe) {
             BankModeWidgetProvider.updateAll(appContext)
             RearHubRepository.setStatusLog("✓ Gỡ lỗi USB & Wi-Fi đã tắt sẵn — An toàn vào Ngân hàng.")
-            return true
+            return@withLock true
         }
 
         // Fast direct toggle via WRITE_SECURE_SETTINGS (instant 5ms, no Shizuku required)
@@ -288,13 +354,10 @@ object RearDisplayEngine {
                 } catch (_: Exception) {
                     // Expected when adbd stops and tears down Shizuku mid-call
                 }
-                delay(400L)
             }
-        } else {
-            delay(150L)
         }
 
-        val after = PermissionNavigator.readDevDebugStatus(appContext)
+        val after = waitForDebugState(maxAttempts = 6, stepMs = 100L) { it.isBankSafe }
         RearHubRepository.setDevDebugStatus(after)
         BankModeWidgetProvider.updateAll(appContext)
         val shizukuAfter = ShizukuBridge.refreshState()
@@ -303,10 +366,11 @@ object RearDisplayEngine {
         }
 
         if (after.isBankSafe) {
+            RearHubRepository.setBankActionFeedback(null)
             RearHubRepository.setStatusLog(
                 "✓ Đã tắt Gỡ lỗi USB & Wi-Fi ($reason) — Sẵn sàng vào Ngân hàng! (Giữ nguyên Tùy chọn nhà phát triển & thời gian sáng màn phụ)"
             )
-            return true
+            return@withLock true
         }
 
         val remaining = buildList {
@@ -316,31 +380,88 @@ object RearDisplayEngine {
         RearHubRepository.setStatusLog(
             "Chưa tắt hết (${remaining.joinToString(", ")}) — hãy mở Tùy chọn nhà phát triển để tắt."
         )
-        return false
+        if (reason.startsWith("Mở ")) {
+            Toast.makeText(
+                appContext,
+                "Chưa tắt được ${remaining.joinToString(", ")} — mở 11ultra-X để cấp quyền 1 chạm",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        if (!PermissionNavigator.hasWriteSecureSettings(appContext) && !ShizukuBridge.isReady()) {
+            RearHubRepository.emitBankBlock(BankBlockReason.NEED_ONE_TAP_PERMISSION)
+        } else {
+            RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
+        }
+        return@withLock false
     }
 
-    suspend fun enableDebuggingForUltra(): Boolean {
-        if (!initialized) return false
-        val directOk = PermissionNavigator.setUsbWifiDebuggingDirect(appContext, enable = true)
-        delay(250L)
-        val after = PermissionNavigator.readDevDebugStatus(appContext)
-        RearHubRepository.setDevDebugStatus(after)
-        BankModeWidgetProvider.updateAll(appContext)
-        if (directOk || !after.isBankSafe) {
-            RearHubRepository.setStatusLog(
-                "✓ Đã bật lại Gỡ lỗi USB & Wi-Fi! Mở Shizuku bấm Bắt đầu là dùng được ngay."
-            )
-            return true
+    suspend fun enableDebuggingForUltra(): Boolean = debugToggleMutex.withLock {
+        if (!initialized) return@withLock false
+        val wifiConnected = PermissionNavigator.isWifiConnected(appContext)
+        val usbRes = PermissionNavigator.setUsbDebuggingDirectResult(appContext, enable = true)
+        var wifiError: String? = null
+        if (wifiConnected) {
+            if (usbRes.wrote) delay(80L)
+            val wifiRes = PermissionNavigator.setWifiDebuggingDirectResult(appContext, enable = true)
+            wifiError = wifiRes.error
         }
-        RearHubRepository.setStatusLog(
-            "Chưa có quyền bật/tắt 1 chạm (WRITE_SECURE_SETTINGS) — hãy cấp 1 lần qua Shizuku ở tab Cấp quyền."
+
+        // Fallback via Shizuku/Root shell if WRITE_SECURE_SETTINGS was denied or missing
+        if (!usbRes.wrote || (wifiConnected && wifiError != null)) {
+            if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
+                try {
+                    RootManager.enableUsbWifiDebugging(includeWifi = wifiConnected)
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        val after = waitForDebugState(maxAttempts = 8, stepMs = 125L) { st ->
+            if (wifiConnected) st.usbDebugOn && st.wifiDebugOn else st.usbDebugOn
+        }
+        RearHubRepository.setDevDebugStatus(after)
+        RearHubRepository.setHasOneTapPermission(
+            PermissionNavigator.hasWriteSecureSettings(appContext)
         )
-        return false
+        BankModeWidgetProvider.updateAll(appContext)
+
+        if (!after.isBankSafe) {
+            val msg = when {
+                wifiConnected && after.usbDebugOn && !after.wifiDebugOn ->
+                    "✓ Đã bật USB • Wi-Fi debug chưa bật lại được"
+                wifiConnected ->
+                    "✓ Đã bật USB & Wi-Fi — mở Shizuku bấm Bắt đầu"
+                else ->
+                    "✓ Đã bật USB • Nối Wi-Fi để bật Gỡ lỗi Wi-Fi"
+            }
+            RearHubRepository.setStatusLog(msg)
+            RearHubRepository.setBankActionFeedback(null)
+            Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show()
+            return@withLock true
+        }
+        val errDetail = usbRes.error ?: wifiError
+        val missing = when {
+            errDetail == "MISSING_WRITE_SECURE_SETTINGS" || !PermissionNavigator.hasWriteSecureSettings(appContext) -> {
+                RearHubRepository.emitBankBlock(BankBlockReason.NEED_ONE_TAP_PERMISSION)
+                "Chưa có quyền 1 chạm — bấm Cấp trong tab Shizuku hoặc cấp qua cáp USB"
+            }
+            !errDetail.isNullOrBlank() -> {
+                RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
+                "Chưa bật được gỡ lỗi: $errDetail"
+            }
+            else -> {
+                RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
+                "Chưa bật được USB & Wi-Fi"
+            }
+        }
+        RearHubRepository.setStatusLog(missing)
+        RearHubRepository.setBankActionFeedback(missing)
+        return@withLock false
     }
 
     fun enableDebuggingAsync(
-        onSuccessOpenShizuku: () -> Unit,
-        onFallbackOpenDevOptions: () -> Unit
+        onSuccessOpenShizuku: () -> Unit = {},
+        onFallbackOpenDevOptions: () -> Unit = {}
     ) {
         if (!initialized) return
         scope.launch {
@@ -348,6 +469,178 @@ object RearDisplayEngine {
                 onSuccessOpenShizuku()
             } else {
                 onFallbackOpenDevOptions()
+            }
+        }
+    }
+
+    fun setUsbDebuggingAsync(enable: Boolean) {
+        if (!initialized) return
+        scope.launch {
+            debugToggleMutex.withLock {
+                val direct = PermissionNavigator.setUsbDebuggingDirectResult(appContext, enable)
+                var shellErr: String? = null
+                if (!direct.wrote && (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent())) {
+                    try {
+                        val r = RootManager.setUsbDebugging(enable)
+                        if (!r.ok) shellErr = r.output
+                    } catch (e: Exception) {
+                        shellErr = e.message
+                    }
+                }
+
+                val after = waitForDebugState { it.usbDebugOn == enable }
+                RearHubRepository.setDevDebugStatus(after)
+                RearHubRepository.setHasOneTapPermission(
+                    PermissionNavigator.hasWriteSecureSettings(appContext)
+                )
+                BankModeWidgetProvider.updateAll(appContext)
+                ShizukuBridge.refreshState()
+
+                if (after.usbDebugOn != enable) {
+                    val msg = when {
+                        !PermissionNavigator.hasWriteSecureSettings(appContext) && !ShizukuBridge.isReady() -> {
+                            RearHubRepository.emitBankBlock(BankBlockReason.NEED_ONE_TAP_PERMISSION)
+                            "Cần cấp quyền 1 chạm (hoặc cấp qua cáp USB) để bật/tắt Gỡ lỗi USB"
+                        }
+                        !shellErr.isNullOrBlank() -> {
+                            RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
+                            "Gỡ lỗi USB lỗi: $shellErr"
+                        }
+                        direct.error != null && direct.error != "MISSING_WRITE_SECURE_SETTINGS" -> {
+                            RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
+                            "Gỡ lỗi USB lỗi: ${direct.error}"
+                        }
+                        else -> {
+                            RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
+                            "Không đổi được Gỡ lỗi USB — kiểm tra 'Gỡ lỗi USB (Cài đặt bảo mật)'"
+                        }
+                    }
+                    RearHubRepository.setBankActionFeedback(msg)
+                } else {
+                    RearHubRepository.setBankActionFeedback(null)
+                }
+            }
+        }
+    }
+
+    fun setWifiDebuggingAsync(enable: Boolean) {
+        if (!initialized) return
+        scope.launch {
+            debugToggleMutex.withLock {
+                if (enable && !PermissionNavigator.isWifiConnected(appContext)) {
+                    val msg = "Cần kết nối mạng Wi-Fi để bật Gỡ lỗi Wi-Fi"
+                    RearHubRepository.setBankActionFeedback(msg)
+                    RearHubRepository.emitBankBlock(BankBlockReason.NEED_WIFI)
+                    return@withLock
+                }
+
+                val direct = PermissionNavigator.setWifiDebuggingDirectResult(appContext, enable)
+                var shellErr: String? = null
+                if (!direct.wrote && (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent())) {
+                    try {
+                        val r = RootManager.setWifiDebugging(enable)
+                        if (!r.ok) shellErr = r.output
+                    } catch (e: Exception) {
+                        shellErr = e.message
+                    }
+                }
+
+                val after = waitForDebugState { it.wifiDebugOn == enable }
+                RearHubRepository.setDevDebugStatus(after)
+                RearHubRepository.setHasOneTapPermission(
+                    PermissionNavigator.hasWriteSecureSettings(appContext)
+                )
+                BankModeWidgetProvider.updateAll(appContext)
+                ShizukuBridge.refreshState()
+
+                if (after.wifiDebugOn != enable) {
+                    val msg = when {
+                        !PermissionNavigator.hasWriteSecureSettings(appContext) && !ShizukuBridge.isReady() -> {
+                            RearHubRepository.emitBankBlock(BankBlockReason.NEED_ONE_TAP_PERMISSION)
+                            "Cần cấp quyền 1 chạm (hoặc cấp qua cáp USB) để bật/tắt Gỡ lỗi Wi-Fi"
+                        }
+                        enable && !PermissionNavigator.isWifiConnected(appContext) -> {
+                            RearHubRepository.emitBankBlock(BankBlockReason.NEED_WIFI)
+                            "Cần kết nối mạng Wi-Fi để bật Gỡ lỗi Wi-Fi"
+                        }
+                        !shellErr.isNullOrBlank() -> {
+                            RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
+                            "Gỡ lỗi Wi-Fi lỗi: $shellErr"
+                        }
+                        direct.error != null && direct.error != "MISSING_WRITE_SECURE_SETTINGS" -> {
+                            RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
+                            "Gỡ lỗi Wi-Fi lỗi: ${direct.error}"
+                        }
+                        else -> {
+                            RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
+                            "Không đổi được Gỡ lỗi Wi-Fi — kiểm tra 'Gỡ lỗi USB (Cài đặt bảo mật)'"
+                        }
+                    }
+                    RearHubRepository.setBankActionFeedback(msg)
+                } else {
+                    RearHubRepository.setBankActionFeedback(null)
+                }
+            }
+        }
+    }
+
+    private suspend fun waitForDebugState(
+        maxAttempts: Int = 5,
+        stepMs: Long = 100L,
+        predicate: (com.ducmanh.ultra11x.data.DevDebugStatus) -> Boolean
+    ): com.ducmanh.ultra11x.data.DevDebugStatus {
+        var latest = PermissionNavigator.readDevDebugStatus(appContext)
+        repeat(maxAttempts) {
+            if (predicate(latest)) return latest
+            delay(stepMs)
+            latest = PermissionNavigator.readDevDebugStatus(appContext)
+        }
+        return latest
+    }
+
+    fun ensureUsageAccessQuietly() {
+        if (!initialized) return
+        if (PermissionNavigator.hasUsageAccess(appContext)) return
+        scope.launch {
+            if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
+                val res = RootManager.setSystemPermission(appContext, "usage", true)
+                if (res.ok) {
+                    evaluateAppWatcher(RearHubRepository.config.value)
+                    Toast.makeText(appContext, "Đã bật Truy cập sử dụng", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    fun toggleSystemPermissionAsync(
+        key: String,
+        enable: Boolean,
+        onDone: () -> Unit,
+        onNeedManualFallback: () -> Unit
+    ) {
+        if (!initialized) return
+        scope.launch {
+            if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
+                val res = RootManager.setSystemPermission(appContext, key, enable)
+                delay(150L)
+                evaluateAppWatcher(RearHubRepository.config.value)
+                val verified = when (key) {
+                    "notif" -> PermissionNavigator.hasPostNotificationPermission(appContext) == enable
+                    "usage" -> PermissionNavigator.hasUsageAccess(appContext) == enable
+                    "install" -> PermissionNavigator.canRequestPackageInstalls(appContext) == enable
+                    else -> res.ok
+                }
+                onDone()
+                if (!verified) {
+                    Toast.makeText(
+                        appContext,
+                        res.output.ifBlank { "Hệ thống chưa xác nhận thay đổi quyền" },
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    onNeedManualFallback()
+                }
+            } else {
+                onNeedManualFallback()
             }
         }
     }
@@ -363,6 +656,7 @@ object RearDisplayEngine {
                 delay(150L)
                 granted = PermissionNavigator.hasWriteSecureSettings(appContext)
             }
+            RearHubRepository.setHasOneTapPermission(granted)
             RearHubRepository.setBankActionBusy(false)
 
             if (granted) {
@@ -387,15 +681,14 @@ object RearDisplayEngine {
                         "GRANT_RUNTIME_PERMISSIONS",
                         "miui"
                     ).any { detail.contains(it, ignoreCase = true) }
-                val hint = if (needsSecuritySetting) {
-                    " — Hãy bật 'Gỡ lỗi USB (Cài đặt bảo mật)' trong Tùy chọn nhà phát triển rồi thử lại."
+                val msg = if (needsSecuritySetting) {
+                    RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
+                    "Bật 'Gỡ lỗi USB (Cài đặt bảo mật)' trong Tùy chọn NP rồi thử lại"
                 } else {
-                    ""
+                    "Chưa cấp được: $detail"
                 }
-                val msg = "Chưa cấp được quyền bật/tắt 1 chạm: $detail$hint"
                 RearHubRepository.setStatusLog(msg)
                 RearHubRepository.setBankActionFeedback(msg)
-                Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -418,6 +711,10 @@ object RearDisplayEngine {
             )
             return
         }
+
+        // Update throttle BEFORE launching wake/am so rapid back-to-back events don't duplicate
+        lastIconLaunchMs = now
+        lastIconPkg = targetPkg
 
         val wakeRes = RootManager.wakeRearDisplayOnly(target.displayId)
         if (!wakeRes.ok) {
@@ -443,9 +740,6 @@ object RearDisplayEngine {
             sessionId = now,
             isHome = isHome
         )
-
-        lastIconLaunchMs = now
-        lastIconPkg = targetPkg
 
         if (!launchRes.ok || launchRes.output.contains("Error:", ignoreCase = true)) {
             val detail = launchRes.output.ifBlank { "exit=${launchRes.exitCode}" }
@@ -532,13 +826,25 @@ object RearDisplayEngine {
             } else {
                 System.currentTimeMillis() + timeoutSeconds * 1000L
             }
+            var consecutiveWakes = 0
 
             while (System.currentTimeMillis() < deadlineMs &&
                 RearHubRepository.config.value.keepAwakeEnforced
             ) {
                 delay(2000L)
                 val d = displayManager.getDisplay(rearDisplayId) ?: break
-                if (d.state != Display.STATE_ON) {
+                if (d.state == Display.STATE_ON) {
+                    consecutiveWakes = 0
+                } else {
+                    if (!ShizukuBridge.isReady() && !RootManager.isSuBinaryPresent()) {
+                        RearHubRepository.setRootReady(false)
+                        break
+                    }
+                    consecutiveWakes++
+                    if (consecutiveWakes > 3) {
+                        // Back off instead of fighting pocket/power-off sleep forever
+                        break
+                    }
                     val r = RootManager.wakeRearDisplayOnly(rearDisplayId)
                     if (!r.ok) {
                         if (!ShizukuBridge.isReady()) {
@@ -563,6 +869,7 @@ object RearDisplayEngine {
         if (shouldPoll && appPollJob == null) {
             hasSeededForegroundPkg = false
             lastForegroundPkg = null
+            lastResumedTimestamp = 0L
             appPollJob = scope.launch {
                 while (true) {
                     delay(1000L)
@@ -576,6 +883,7 @@ object RearDisplayEngine {
             appPollJob = null
             hasSeededForegroundPkg = false
             lastForegroundPkg = null
+            lastResumedTimestamp = 0L
         }
     }
 
@@ -589,10 +897,14 @@ object RearDisplayEngine {
         }
 
         var latestPkg: String? = null
+        var latestTs = lastResumedTimestamp
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED &&
+                event.timeStamp >= latestTs
+            ) {
+                latestTs = event.timeStamp
                 latestPkg = event.packageName
             }
         }
@@ -601,13 +913,19 @@ object RearDisplayEngine {
         if (!hasSeededForegroundPkg) {
             hasSeededForegroundPkg = true
             lastForegroundPkg = latestPkg
+            lastResumedTimestamp = latestTs
             return
         }
-        if (latestPkg == lastForegroundPkg) return
+        if (latestTs <= lastResumedTimestamp) return
+        if (latestPkg == lastForegroundPkg) {
+            lastResumedTimestamp = latestTs
+            return
+        }
 
         val systemIgnored = baseSystemIgnoredPackages + appContext.packageName
         if (latestPkg in systemIgnored) return
 
+        lastResumedTimestamp = latestTs
         lastForegroundPkg = latestPkg
 
         val isHome = latestPkg in resolveHomePackages()
@@ -619,7 +937,8 @@ object RearDisplayEngine {
         if (latestPkg in cfg.bankAppPackages) {
             RearHubRepository.requestDismissIcon()
             if (cfg.autoBankModeOnAppLaunch && !PermissionNavigator.readDevDebugStatus(appContext).isBankSafe) {
-                activateBankMode("Mở ${resolveAppLabel(latestPkg)}")
+                val label = resolveAppLabel(latestPkg)
+                scope.launch { activateBankMode("Mở $label") }
             }
             return
         }
@@ -629,10 +948,12 @@ object RearDisplayEngine {
         if (!matchesFilter) return
 
         if (cfg.showAppIconOnLaunch) {
-            showRearAppIcon(latestPkg, cfg.appIconDurationSec, isHome = false)
+            val pkg = latestPkg
+            val dur = cfg.appIconDurationSec
+            scope.launch { showRearAppIcon(pkg, dur, isHome = false) }
         } else if (cfg.wakeOnAppLaunch) {
             val label = resolveAppLabel(latestPkg)
-            wakeRearScreen("Mở $label")
+            scope.launch { wakeRearScreen("Mở $label") }
         }
     }
 

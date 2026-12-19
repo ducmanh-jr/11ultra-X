@@ -4,11 +4,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,8 +26,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ducmanh.ultra11x.BuildConfig
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
+import com.ducmanh.ultra11x.ui.components.HyperOsColors
 import com.ducmanh.ultra11x.updater.GitHubReleaseInfo
 import com.ducmanh.ultra11x.updater.GitHubUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -50,20 +53,21 @@ fun UpdateDialog(
     AlertDialog(
         onDismissRequest = { if (!downloading) onDismiss() },
         containerColor = Color.White,
-        titleContentColor = Color(0xFF0F172A),
-        textContentColor = Color(0xFF334155),
+        shape = RoundedCornerShape(20.dp),
+        titleContentColor = HyperOsColors.TextPrimary,
+        textContentColor = HyperOsColors.TextSecondary,
         title = {
             Text(
-                text = "Có bản cập nhật mới: ${release.tagName}",
+                text = "Bản mới ${release.tagName}",
                 fontWeight = FontWeight.Bold
             )
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Phiên bản hiện tại: v${BuildConfig.VERSION_NAME} → Mới: ${release.tagName}$sizeMb",
+                    text = "v${BuildConfig.VERSION_NAME} → ${release.tagName}$sizeMb",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF0284C7),
+                    color = HyperOsColors.Accent,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(8.dp))
@@ -75,12 +79,15 @@ fun UpdateDialog(
                     Spacer(Modifier.height(12.dp))
                     LinearProgressIndicator(
                         progress = { progress / 100f },
+                        color = HyperOsColors.Accent,
+                        trackColor = HyperOsColors.TrackOff,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "Đang tải APK: $progress%",
-                        style = MaterialTheme.typography.labelSmall
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HyperOsColors.TextSecondary
                     )
                 }
                 if (errorText != null) {
@@ -88,7 +95,7 @@ fun UpdateDialog(
                     Text(
                         text = errorText!!,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFDC2626)
+                        color = HyperOsColors.Error
                     )
                 }
             }
@@ -96,42 +103,51 @@ fun UpdateDialog(
         confirmButton = {
             Button(
                 enabled = !downloading,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = HyperOsColors.Accent,
+                    contentColor = Color.White
+                ),
                 onClick = {
+                    if (!release.apkDownloadUrl.startsWith("https://")) {
+                        errorText = "Đường dẫn tải APK không hợp lệ."
+                        return@Button
+                    }
                     if (!PermissionNavigator.canRequestPackageInstalls(context)) {
                         PermissionNavigator.openUnknownAppSources(context)
-                        errorText = "Hãy gạt bật 'Cho phép từ nguồn này' rồi bấm Cập nhật lại."
+                        errorText = "Bật 'Cho phép từ nguồn này' rồi bấm lại."
                         return@Button
                     }
                     downloading = true
                     errorText = null
                     scope.launch {
                         val res = GitHubUpdater.downloadApk(context, release.apkDownloadUrl) { pct ->
-                            progress = pct
+                            scope.launch(Dispatchers.Main) {
+                                progress = pct
+                            }
                         }
                         downloading = false
                         res.onSuccess { file ->
-                            GitHubUpdater.installDownloadedApk(context, file)
-                            onDismiss()
+                            val installRes = GitHubUpdater.installDownloadedApk(context, file)
+                            installRes.onSuccess {
+                                onDismiss()
+                            }.onFailure { err ->
+                                errorText = err.message ?: "Không mở được trình cài đặt APK"
+                            }
                         }.onFailure { err ->
                             errorText = err.message ?: "Lỗi tải APK"
                         }
                     }
                 }
             ) {
-                Text(if (downloading) "Đang tải..." else "Tải & Cài đặt")
+                Text(if (downloading) "Đang tải..." else "Cập nhật")
             }
         },
         dismissButton = {
             if (!downloading) {
-                RowOrCancel(onDismiss = onDismiss)
+                TextButton(onClick = onDismiss) {
+                    Text("Để sau", color = HyperOsColors.TextSecondary)
+                }
             }
         }
     )
-}
-
-@Composable
-private fun RowOrCancel(onDismiss: () -> Unit) {
-    TextButton(onClick = onDismiss) {
-        Text("Để sau")
-    }
 }

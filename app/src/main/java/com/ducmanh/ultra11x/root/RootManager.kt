@@ -161,9 +161,44 @@ object RootManager {
 
     suspend fun disableDevAndAdbForBank(): RootResult {
         return run(
-            "settings put global adb_wifi_enabled 0; " +
+            "trap '' HUP; " +
+                "settings put global adb_wifi_enabled 0; " +
                 "settings put global adb_enabled 0"
         )
+    }
+
+    suspend fun setUsbDebugging(enable: Boolean): RootResult {
+        val v = if (enable) 1 else 0
+        return run("settings put global adb_enabled $v")
+    }
+
+    suspend fun setWifiDebugging(enable: Boolean): RootResult {
+        val v = if (enable) 1 else 0
+        return run("settings put global adb_wifi_enabled $v")
+    }
+
+    suspend fun enableUsbWifiDebugging(includeWifi: Boolean): RootResult {
+        return if (includeWifi) {
+            run("settings put global adb_enabled 1; sleep 0.1; settings put global adb_wifi_enabled 1")
+        } else {
+            run("settings put global adb_enabled 1")
+        }
+    }
+
+    suspend fun setSystemPermission(context: Context, key: String, enable: Boolean): RootResult {
+        val pkg = context.packageName
+        val cmd = when (key) {
+            "notif" -> if (enable) {
+                "pm grant $pkg android.permission.POST_NOTIFICATIONS"
+            } else {
+                "pm revoke $pkg android.permission.POST_NOTIFICATIONS"
+            }
+            "usage" -> "appops set $pkg GET_USAGE_STATS ${if (enable) "allow" else "default"}"
+            "install" -> "appops set $pkg REQUEST_INSTALL_PACKAGES ${if (enable) "allow" else "default"}"
+            "restricted" -> "appops set $pkg ACCESS_RESTRICTED_SETTINGS ${if (enable) "allow" else "default"}"
+            else -> return RootResult(false, -1, "Quyền không hỗ trợ bật trực tiếp qua shell")
+        }
+        return run(cmd)
     }
 
     suspend fun grantWriteSecureSettings(context: Context): RootResult {

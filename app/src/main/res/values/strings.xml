@@ -1,7 +1,5 @@
 <resources>
     <string name="app_name">11ultra-X</string>
-    <string name="notification_listener_label">11ultra-X Notification Bridge</string>
-    <string name="tile_mirror_label">11ultra-X Mirror</string>
     <string name="tile_bank_mode_label">Chế độ Ngân hàng</string>
     <string name="widget_bank_mode_label">Nút bật/tắt Ngân hàng</string>
 </resources>

@@ -8,22 +8,30 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,38 +39,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
-import com.ducmanh.ultra11x.shizuku.ShizukuBridge
-import com.ducmanh.ultra11x.ui.AdvancedScreen
-import com.ducmanh.ultra11x.ui.BasicScreen
+import com.ducmanh.ultra11x.ui.FeaturesScreen
 import com.ducmanh.ultra11x.ui.PermissionHubScreen
+import com.ducmanh.ultra11x.ui.ShizukuScreen
 import com.ducmanh.ultra11x.ui.UpdateDialog
+import com.ducmanh.ultra11x.ui.components.HyperOsColors
 import com.ducmanh.ultra11x.updater.GitHubReleaseInfo
 import com.ducmanh.ultra11x.updater.GitHubUpdater
 import com.ducmanh.ultra11x.updater.UpdateCheckResult
 import kotlinx.coroutines.launch
 
-private val UltraLightColorScheme = lightColorScheme(
-    primary = Color(0xFF0284C7),
+private val HyperOsColorScheme = lightColorScheme(
+    primary = HyperOsColors.Accent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE0F2FE),
-    onPrimaryContainer = Color(0xFF0369A1),
-    secondary = Color(0xFF0EA5E9),
+    primaryContainer = Color(0xFFEEF4FF),
+    onPrimaryContainer = HyperOsColors.Accent,
+    secondary = HyperOsColors.Accent,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF1F5F9),
-    onSecondaryContainer = Color(0xFF0F172A),
-    background = Color(0xFFF8FAFC),
-    onBackground = Color(0xFF0F172A),
-    surface = Color.White,
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFF1F5F9),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1)
+    background = HyperOsColors.Background,
+    onBackground = HyperOsColors.TextPrimary,
+    surface = HyperOsColors.Background,
+    onSurface = HyperOsColors.TextPrimary,
+    surfaceVariant = HyperOsColors.SoftFill,
+    onSurfaceVariant = HyperOsColors.TextSecondary,
+    outline = HyperOsColors.Divider
 )
 
 class MainActivity : ComponentActivity() {
@@ -71,7 +81,6 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -94,7 +103,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme(colorScheme = UltraLightColorScheme) {
+            MaterialTheme(colorScheme = HyperOsColorScheme) {
                 var tabIndex by remember { mutableIntStateOf(0) }
                 var availableRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
                 var updateStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -115,47 +124,17 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Scaffold(
-                    containerColor = Color(0xFFF8FAFC),
-                    topBar = {
-                        TopAppBar(
-                            title = {
-                                Text(
-                                    text = "11ultra-X",
-                                    fontWeight = FontWeight.Bold
-                                )
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.White,
-                                titleContentColor = Color(0xFF0F172A)
-                            )
-                        )
-                    },
+                    containerColor = HyperOsColors.Background,
                     bottomBar = {
-                        NavigationBar(containerColor = Color.White) {
-                            NavigationBarItem(
-                                selected = tabIndex == 0,
-                                onClick = { tabIndex = 0 },
-                                icon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                                label = { Text("Cơ bản") }
-                            )
-                            NavigationBarItem(
-                                selected = tabIndex == 1,
-                                onClick = { tabIndex = 1 },
-                                icon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
-                                label = { Text("Nâng cao") }
-                            )
-                            NavigationBarItem(
-                                selected = tabIndex == 2,
-                                onClick = { tabIndex = 2 },
-                                icon = { Icon(Icons.Default.Security, contentDescription = null) },
-                                label = { Text("Cấp quyền") }
-                            )
-                        }
+                        HyperOsBottomBar(
+                            selectedIndex = tabIndex,
+                            onSelect = { tabIndex = it }
+                        )
                     }
                 ) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
                         when (tabIndex) {
-                            0 -> BasicScreen(
+                            0 -> FeaturesScreen(
                                 onWakeRearNow = {
                                     RearDisplayEngine.wakeRearScreenAsync("Bật thủ công")
                                 },
@@ -164,40 +143,35 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRefresh = {
                                     RearDisplayEngine.refreshStatus(probeRoot = true)
-                                }
-                            )
-                            1 -> AdvancedScreen(
-                                onRefresh = {
-                                    RearDisplayEngine.refreshStatus(probeRoot = true)
                                 },
                                 onTestAppIcon = {
                                     RearDisplayEngine.testAppIconPreview()
                                 },
-                                onActivateBankMode = {
-                                    RearDisplayEngine.activateBankModeAsync {
-                                        PermissionNavigator.openDeveloperOptions(this@MainActivity)
-                                    }
+                                onScanSubscreenKeys = {
+                                    RearDisplayEngine.scanSubscreenSettingsAsync()
                                 },
-                                onEnableDebugBack = {
-                                    RearDisplayEngine.enableDebuggingAsync(
-                                        onSuccessOpenShizuku = {
-                                            ShizukuBridge.openOrInstallShizuku(this@MainActivity)
-                                        },
-                                        onFallbackOpenDevOptions = {
-                                            PermissionNavigator.openDeveloperOptions(this@MainActivity)
-                                        }
-                                    )
+                                onOpenShizukuTab = { tabIndex = 1 },
+                                onOpenPermissionsTab = { tabIndex = 2 }
+                            )
+                            1 -> ShizukuScreen(
+                                onRefresh = {
+                                    RearDisplayEngine.refreshStatus(probeRoot = true)
                                 },
                                 onGrantOneTapPermission = {
                                     RearDisplayEngine.grantOneTapPermissionAsync()
                                 },
-                                onScanSubscreenKeys = {
-                                    RearDisplayEngine.scanSubscreenSettingsAsync()
+                                onActivateBankMode = {
+                                    // Never force-jump to Settings on toggle
+                                    RearDisplayEngine.activateBankModeAsync {}
+                                },
+                                onEnableDebugBack = {
+                                    // Toggle silently in-place without jumping away
+                                    RearDisplayEngine.enableDebuggingAsync()
                                 }
                             )
                             else -> PermissionHubScreen(
                                 onManualCheckUpdate = {
-                                    updateStatusMessage = "Đang kiểm tra GitHub Releases..."
+                                    updateStatusMessage = "Đang kiểm tra..."
                                     scope.launch {
                                         when (val res = GitHubUpdater.checkForUpdate()) {
                                             is UpdateCheckResult.UpdateAvailable -> {
@@ -205,10 +179,10 @@ class MainActivity : ComponentActivity() {
                                                 availableRelease = res.release
                                             }
                                             UpdateCheckResult.UpToDate -> {
-                                                updateStatusMessage = "Bạn đang dùng bản mới nhất (${BuildConfig.VERSION_NAME})."
+                                                updateStatusMessage = "Đang ở bản mới nhất (${BuildConfig.VERSION_NAME})"
                                             }
                                             UpdateCheckResult.NoReleaseYet -> {
-                                                updateStatusMessage = "Repo chưa có Release nào trên GitHub."
+                                                updateStatusMessage = "Chưa có bản phát hành"
                                             }
                                             is UpdateCheckResult.Error -> {
                                                 updateStatusMessage = "Lỗi kiểm tra: ${res.message}"
@@ -223,5 +197,77 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HyperOsBottomBar(
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val items = listOf(
+        Triple(0, "Chức năng", Icons.Rounded.WbSunny),
+        Triple(1, "Shizuku", Icons.Rounded.Link),
+        Triple(2, "Cấp quyền", Icons.Rounded.Shield)
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .navigationBarsPadding()
+    ) {
+        HorizontalDivider(thickness = 1.dp, color = HyperOsColors.Divider)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items.forEach { (idx, label, icon) ->
+                HyperOsBottomBarItem(
+                    label = label,
+                    icon = icon,
+                    selected = selectedIndex == idx,
+                    onClick = { onSelect(idx) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HyperOsBottomBarItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val color = if (selected) HyperOsColors.Accent else HyperOsColors.NavInactive
+    Column(
+        modifier = modifier
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = color,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = color
+        )
     }
 }

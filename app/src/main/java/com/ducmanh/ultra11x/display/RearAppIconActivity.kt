@@ -167,12 +167,13 @@ class RearAppIconActivity : ComponentActivity() {
             targetPkg
         }
 
-        iconView.animate().cancel()
+        iconView.animate().withEndAction(null).cancel()
         iconView.alpha = 0f
         iconView.translationY = 24f
         iconView.scaleX = 0.88f
         iconView.scaleY = 0.88f
         iconView.animate()
+            .withEndAction(null)
             .alpha(1f)
             .translationY(0f)
             .scaleX(1f)

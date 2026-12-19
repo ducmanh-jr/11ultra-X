@@ -9,6 +9,12 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+enum class BankBlockReason {
+    NEED_WIFI,
+    NEED_ONE_TAP_PERMISSION,
+    NEED_MIUI_SECURITY_SETTING
+}
+
 object RearHubRepository {
 
     private var prefs: RearHubPrefs? = null
@@ -34,6 +40,9 @@ object RearHubRepository {
     private val _devDebugStatus = MutableStateFlow(DevDebugStatus())
     val devDebugStatus: StateFlow<DevDebugStatus> = _devDebugStatus.asStateFlow()
 
+    private val _hasOneTapPermission = MutableStateFlow(false)
+    val hasOneTapPermission: StateFlow<Boolean> = _hasOneTapPermission.asStateFlow()
+
     private val _bankActionBusy = MutableStateFlow(false)
     val bankActionBusy: StateFlow<Boolean> = _bankActionBusy.asStateFlow()
 
@@ -48,6 +57,9 @@ object RearHubRepository {
 
     private val _dismissIconEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val dismissIconEvents: SharedFlow<Unit> = _dismissIconEvents.asSharedFlow()
+
+    private val _bankBlockEvents = MutableSharedFlow<BankBlockReason>(extraBufferCapacity = 4)
+    val bankBlockEvents: SharedFlow<BankBlockReason> = _bankBlockEvents.asSharedFlow()
 
     fun init(context: Context) {
         if (prefs == null) {
@@ -89,6 +101,10 @@ object RearHubRepository {
         _devDebugStatus.value = status
     }
 
+    fun setHasOneTapPermission(granted: Boolean) {
+        _hasOneTapPermission.value = granted
+    }
+
     fun setBankActionBusy(busy: Boolean) {
         _bankActionBusy.value = busy
     }
@@ -107,5 +123,9 @@ object RearHubRepository {
 
     fun requestDismissIcon() {
         _dismissIconEvents.tryEmit(Unit)
+    }
+
+    fun emitBankBlock(reason: BankBlockReason) {
+        _bankBlockEvents.tryEmit(reason)
     }
 }

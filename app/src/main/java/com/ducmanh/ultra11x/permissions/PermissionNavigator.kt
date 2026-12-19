@@ -3,10 +3,13 @@ package com.ducmanh.ultra11x.permissions
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
@@ -68,6 +71,36 @@ object PermissionNavigator {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         launchSafely(context, intent)
+    }
+
+    fun openShizukuAppDetails(context: Context): Boolean {
+        val pkg = listOf("moe.shizuku.privileged.api", "moe.shizuku.manager").firstOrNull { p ->
+            try {
+                context.packageManager.getPackageInfo(p, 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        } ?: return false
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = "package:$pkg".toUri()
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return launchSafely(context, intent)
+    }
+
+    fun requestPinBankWidget(context: Context): Boolean {
+        return try {
+            val manager = AppWidgetManager.getInstance(context)
+            if (!manager.isRequestPinAppWidgetSupported) return false
+            val provider = ComponentName(
+                context,
+                com.ducmanh.ultra11x.service.BankModeWidgetProvider::class.java
+            )
+            manager.requestPinAppWidget(provider, null, null)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun openUnknownAppSources(context: Context) {
@@ -200,6 +233,62 @@ object PermissionNavigator {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun isWifiConnected(context: Context): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    data class DirectWriteResult(
+        val wrote: Boolean,
+        val error: String? = null
+    )
+
+    fun setUsbDebuggingDirectResult(context: Context, enable: Boolean): DirectWriteResult {
+        if (!hasWriteSecureSettings(context)) {
+            return DirectWriteResult(false, "MISSING_WRITE_SECURE_SETTINGS")
+        }
+        return try {
+            val wrote = Settings.Global.putInt(
+                context.contentResolver,
+                Settings.Global.ADB_ENABLED,
+                if (enable) 1 else 0
+            )
+            DirectWriteResult(wrote, if (wrote) null else "Hệ thống từ chối ghi adb_enabled")
+        } catch (e: Exception) {
+            DirectWriteResult(false, e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    fun setWifiDebuggingDirectResult(context: Context, enable: Boolean): DirectWriteResult {
+        if (!hasWriteSecureSettings(context)) {
+            return DirectWriteResult(false, "MISSING_WRITE_SECURE_SETTINGS")
+        }
+        return try {
+            val wrote = Settings.Global.putInt(
+                context.contentResolver,
+                "adb_wifi_enabled",
+                if (enable) 1 else 0
+            )
+            DirectWriteResult(wrote, if (wrote) null else "Hệ thống từ chối ghi adb_wifi_enabled")
+        } catch (e: Exception) {
+            DirectWriteResult(false, e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    fun setUsbDebuggingDirect(context: Context, enable: Boolean): Boolean {
+        return setUsbDebuggingDirectResult(context, enable).wrote
+    }
+
+    fun setWifiDebuggingDirect(context: Context, enable: Boolean): Boolean {
+        return setWifiDebuggingDirectResult(context, enable).wrote
+    }
+
     fun setUsbWifiDebuggingDirect(context: Context, enable: Boolean): Boolean {
         if (!hasWriteSecureSettings(context)) return false
         return try {
@@ -212,8 +301,7 @@ object PermissionNavigator {
                 Settings.Global.putInt(cr, "adb_wifi_enabled", v)
                 Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, v)
             }
-            val st = readDevDebugStatus(context)
-            if (enable) (st.usbDebugOn || st.wifiDebugOn) else st.isBankSafe
+            true
         } catch (_: Exception) {
             false
         }
@@ -221,6 +309,18 @@ object PermissionNavigator {
 
     fun openDeveloperOptions(context: Context) {
         val intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!launchSafely(context, intent)) {
+            launchSafely(
+                context,
+                Intent(Settings.ACTION_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            )
+        }
+    }
+
+    fun openWifiSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_WIFI_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         if (!launchSafely(context, intent)) {

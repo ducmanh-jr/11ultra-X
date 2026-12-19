@@ -11,6 +11,7 @@ import android.os.RemoteException
 import androidx.core.net.toUri
 import com.ducmanh.ultra11x.BuildConfig
 import com.ducmanh.ultra11x.root.RootResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -205,6 +206,8 @@ object ShizukuBridge {
             userService = null
             activeConnection = null
             RootResult(false, -1, "Mất kết nối Shizuku UserService")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             RootResult(false, -1, e.message ?: e.javaClass.simpleName)
         }
@@ -248,6 +251,8 @@ object ShizukuBridge {
                 val stdoutDeferred = async(Dispatchers.IO) {
                     try {
                         proc.inputStream.bufferedReader().use { it.readText() }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         ""
                     }
@@ -255,15 +260,21 @@ object ShizukuBridge {
                 val stderrDeferred = async(Dispatchers.IO) {
                     try {
                         proc.errorStream.bufferedReader().use { it.readText() }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         ""
                     }
                 }
 
-                val finished = try {
-                    proc.waitForTimeout(15L, TimeUnit.SECONDS)
-                } catch (_: Exception) {
-                    false
+                val finished = withContext(Dispatchers.IO) {
+                    try {
+                        proc.waitForTimeout(15L, TimeUnit.SECONDS)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
                 }
                 if (!finished) {
                     try {
@@ -285,9 +296,15 @@ object ShizukuBridge {
                     .filter { it.isNotBlank() }
                     .joinToString("\n")
                     .trim()
-                val code = proc.exitValue()
+                val code = try {
+                    proc.exitValue()
+                } catch (_: IllegalThreadStateException) {
+                    -1
+                }
                 RootResult(code == 0, code, combined)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             RootResult(false, -1, e.message ?: e.javaClass.simpleName)
         } finally {
@@ -365,13 +382,36 @@ object ShizukuBridge {
             val bound = withTimeoutOrNull(3000L) { deferred.await() }
             if (bound == null) {
                 lastBindError = "hết thời gian chờ"
+                try {
+                    withContext(Dispatchers.Main) {
+                        Shizuku.unbindUserService(userServiceArgs, conn, true)
+                    }
+                } catch (_: Exception) {
+                }
                 if (activeConnection === conn) {
                     activeConnection = null
                 }
             }
             bound
+        } catch (e: CancellationException) {
+            try {
+                withContext(Dispatchers.Main) {
+                    Shizuku.unbindUserService(userServiceArgs, conn, true)
+                }
+            } catch (_: Exception) {
+            }
+            if (activeConnection === conn) {
+                activeConnection = null
+            }
+            throw e
         } catch (e: Exception) {
             lastBindError = e.message ?: e.javaClass.simpleName
+            try {
+                withContext(Dispatchers.Main) {
+                    Shizuku.unbindUserService(userServiceArgs, conn, true)
+                }
+            } catch (_: Exception) {
+            }
             if (activeConnection === conn) {
                 activeConnection = null
             }
