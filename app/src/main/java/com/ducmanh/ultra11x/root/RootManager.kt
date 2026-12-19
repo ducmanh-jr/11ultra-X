@@ -127,6 +127,13 @@ object RootManager {
         return run("settings put system $key $v")
     }
 
+    suspend fun switchToStockSubscreenQuick(rearDisplayId: Int): RootResult {
+        if (rearDisplayId <= 0) {
+            return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
+        }
+        return run("am start -W --display $rearDisplayId -n com.xiaomi.misubscreenui/.SubScreenMainActivity")
+    }
+
     suspend fun restoreStockSubscreen(rearDisplayId: Int): RootResult {
         if (rearDisplayId <= 0) {
             return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")

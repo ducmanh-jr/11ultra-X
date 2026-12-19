@@ -339,7 +339,7 @@ class RearAppIconActivity : ComponentActivity() {
 
     private fun dismissToStockSubscreen() {
         if (isClosing || isFinishing) return
-        RearDisplayEngine.restoreStockSubscreenAsync()
+        RearDisplayEngine.switchToStockSubscreenQuickAsync()
         dismissSmoothly()
     }
 

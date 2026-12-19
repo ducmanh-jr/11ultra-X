@@ -168,7 +168,7 @@ class BankModeWidgetProvider : AppWidgetProvider() {
                         ).show()
                     } else {
                         val enabledOk = RearDisplayEngine.enableDebuggingForUltra()
-                        if (enabledOk) {
+                        if (enabledOk && PermissionNavigator.isWifiConnected(appCtx)) {
                             delay(250L)
                             if (ShizukuBridge.refreshState() != ShizukuState.READY) {
                                 try {

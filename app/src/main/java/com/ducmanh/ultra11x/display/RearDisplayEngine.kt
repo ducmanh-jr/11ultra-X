@@ -311,9 +311,9 @@ object RearDisplayEngine {
         }
     }
 
-    suspend fun wakeRearScreenNow() {
-        if (!initialized) return
-        wakeRearScreen("Bật thủ công")
+    suspend fun wakeRearScreenNow(): Boolean {
+        if (!initialized) return false
+        return wakeRearScreen("Bật thủ công")
     }
 
     private var lastNotifPkg: String? = null
@@ -514,6 +514,16 @@ object RearDisplayEngine {
             } else {
                 val detail = res.output.ifBlank { "exit=${res.exitCode}" }
                 RearHubRepository.showNotice("Chưa đổi được $label: $detail", isError = true, copyText = detail)
+            }
+        }
+    }
+
+    fun switchToStockSubscreenQuickAsync() {
+        if (!initialized) return
+        scope.launch {
+            val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
+            if (target != null && target.displayId > 0) {
+                RootManager.switchToStockSubscreenQuick(target.displayId)
             }
         }
     }
@@ -1036,10 +1046,10 @@ object RearDisplayEngine {
         restoreStockJob = null
     }
 
-    private suspend fun wakeRearScreen(reason: String) {
+    private suspend fun wakeRearScreen(reason: String): Boolean {
         val now = System.currentTimeMillis()
         if (reason != "Bật thủ công" && now - lastWakeMs < 2000L) {
-            return
+            return false
         }
 
         val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
@@ -1049,7 +1059,7 @@ object RearDisplayEngine {
             if (reason == "Bật thủ công") {
                 RearHubRepository.showNotice(msg, isError = true)
             }
-            return
+            return false
         }
 
         lastWakeMs = now
@@ -1064,7 +1074,7 @@ object RearDisplayEngine {
             if (reason == "Bật thủ công") {
                 RearHubRepository.showNotice(errMsg, isError = true, copyText = detail)
             }
-            return
+            return false
         }
 
         RearHubRepository.setRootReady(true)
@@ -1108,6 +1118,7 @@ object RearDisplayEngine {
         if (cfg.keepAwakeEnforced && (cfg.timeoutSeconds > 30 || cfg.timeoutSeconds == 0)) {
             startKeepAwakeWindow(target.displayId, cfg.timeoutSeconds)
         }
+        return state == Display.STATE_ON
     }
 
     private fun startKeepAwakeWindow(rearDisplayId: Int, timeoutSeconds: Int) {

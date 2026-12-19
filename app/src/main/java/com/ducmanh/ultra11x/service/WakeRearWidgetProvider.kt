@@ -132,7 +132,12 @@ class WakeRearWidgetProvider : AppWidgetProvider() {
                         }
                         return@withTimeoutOrNull
                     }
-                    RearDisplayEngine.wakeRearScreenNow()
+                    val woke = RearDisplayEngine.wakeRearScreenNow()
+                    Toast.makeText(
+                        appCtx,
+                        if (woke) "✓ Đã bật sáng màn phụ" else "Đã gửi lệnh đánh thức màn phụ",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             } finally {
                 isWaking.set(false)
