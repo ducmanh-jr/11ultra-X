@@ -469,12 +469,12 @@ object RearDisplayEngine {
         if (!initialized) return@withLock false
         stopRearOverrides()
 
-        // Restore Xiaomi stock subscreen onto Display #2 BEFORE turning off debugging/Shizuku
+        // Put Display #2 cleanly to sleep BEFORE turning off debugging/Shizuku so stock notifications & gestures work
         if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
             val rear = RearDisplayInspector.findTargetRearDisplay(appContext, null)
             if (rear != null && rear.displayId > 0) {
                 try {
-                    RootManager.restoreStockSubscreen(rear.displayId)
+                    RootManager.sleepRearDisplayOnly(rear.displayId)
                 } catch (_: Exception) {
                 }
             }
@@ -940,13 +940,13 @@ object RearDisplayEngine {
             RearHubRepository.showNotice("✓ Đã hiện icon trên màn phụ (${safeDurationSec}s)")
         }
 
-        // Automatically return Display #2 to Xiaomi's stock SubScreenMainActivity after the icon finishes
+        // Automatically return Display #2 to clean idle sleep after the icon finishes so stock notifications & gestures work
         restoreStockJob?.cancel()
         val rearId = target.displayId
         restoreStockJob = scope.launch {
             delay(safeDurationSec * 1000L + 350L)
             if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
-                RootManager.restoreStockSubscreen(rearId)
+                RootManager.sleepRearDisplayOnly(rearId)
             }
         }
     }
@@ -969,10 +969,6 @@ object RearDisplayEngine {
 
         lastWakeMs = now
         val res = RootManager.wakeRearDisplayOnly(target.displayId)
-        if (res.ok) {
-            // Ensure Xiaomi's stock subscreen owns Display #2 when user wakes it manually
-            RootManager.restoreStockSubscreen(target.displayId)
-        }
         if (!res.ok) {
             if (!ShizukuBridge.isReady()) {
                 RearHubRepository.setRootReady(false)

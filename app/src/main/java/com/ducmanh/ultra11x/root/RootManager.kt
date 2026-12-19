@@ -141,6 +141,13 @@ object RootManager {
         return run("input -d $rearDisplayId keyevent KEYCODE_WAKEUP")
     }
 
+    suspend fun sleepRearDisplayOnly(rearDisplayId: Int): RootResult {
+        if (rearDisplayId <= 0) {
+            return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
+        }
+        return run("input -d $rearDisplayId keyevent KEYCODE_SLEEP")
+    }
+
     suspend fun doubleTapRearDisplayOnly(
         rearDisplayId: Int,
         centerX: Int,
