@@ -79,6 +79,8 @@ fun FeaturesScreen(
     val rootReady by RearHubRepository.rootReady.collectAsState()
     val scanBusy by RearHubRepository.subscreenScanBusy.collectAsState()
     val scanResult by RearHubRepository.subscreenScanResult.collectAsState()
+    val stockGestureWakeup by RearHubRepository.stockGestureWakeup.collectAsState()
+    val stockFaceUpWakeup by RearHubRepository.stockFaceUpWakeup.collectAsState()
     val lastRawError by RearHubRepository.lastRawError.collectAsState()
 
     val isPrivileged = shizukuState == ShizukuState.READY || rootReady
@@ -444,6 +446,63 @@ fun FeaturesScreen(
                     }
                 )
             }
+        }
+
+        item { HyperOsDivider() }
+        item { HyperOsSectionLabel("Cảm biến mặc định") }
+
+        item {
+            HyperOsToggleRow(
+                title = "Chạm đúp để đánh thức",
+                checked = stockGestureWakeup,
+                dimmed = !isPrivileged || !stockGestureWakeup,
+                onCheckedChange = { enable ->
+                    if (!isPrivileged) {
+                        showShizukuGuide = true
+                    } else {
+                        RearDisplayEngine.setStockSensorAsync(
+                            key = "subscreen_gesture_wakeup",
+                            label = "Chạm đúp để đánh thức",
+                            enable = enable
+                        )
+                    }
+                }
+            )
+        }
+
+        item {
+            HyperOsToggleRow(
+                title = "Nghiêng để sáng",
+                checked = stockFaceUpWakeup,
+                dimmed = !isPrivileged || !stockFaceUpWakeup,
+                onCheckedChange = { enable ->
+                    if (!isPrivileged) {
+                        showShizukuGuide = true
+                    } else {
+                        RearDisplayEngine.setStockSensorAsync(
+                            key = "sub_screen_face_up",
+                            label = "Nghiêng để sáng",
+                            enable = enable
+                        )
+                    }
+                }
+            )
+        }
+
+        item {
+            HyperOsActionRow(
+                title = "Màn phụ mặc định",
+                actionLabel = "Khôi phục",
+                primary = false,
+                dimmed = !isPrivileged,
+                onAction = {
+                    if (!isPrivileged) {
+                        showShizukuGuide = true
+                    } else {
+                        RearDisplayEngine.restoreStockSubscreenAsync()
+                    }
+                }
+            )
         }
 
         item { HyperOsDivider() }

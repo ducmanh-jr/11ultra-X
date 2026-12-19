@@ -47,6 +47,7 @@ object RearDisplayEngine {
     private var shizukuStateJob: Job? = null
     private var appPollJob: Job? = null
     private var keepAwakeJob: Job? = null
+    private var restoreStockJob: Job? = null
 
     private var lastWakeMs = 0L
     private var lastIconLaunchMs = 0L
@@ -201,6 +202,10 @@ object RearDisplayEngine {
         RearHubRepository.setHasOneTapPermission(
             PermissionNavigator.hasWriteSecureSettings(appContext)
         )
+        RearHubRepository.setStockSensorStates(
+            gestureWakeup = RootManager.readStockSubscreenBool(appContext, "subscreen_gesture_wakeup", true),
+            faceUpWakeup = RootManager.readStockSubscreenBool(appContext, "sub_screen_face_up", true)
+        )
         BankModeWidgetProvider.updateAll(appContext)
         val list = RearDisplayInspector.listDisplays(appContext)
         RearHubRepository.setDisplays(list)
@@ -347,7 +352,45 @@ object RearDisplayEngine {
         }
     }
 
+    fun setStockSensorAsync(key: String, label: String, enable: Boolean) {
+        if (!initialized) return
+        scope.launch {
+            val res = RootManager.setStockSubscreenBool(key, enable)
+            val actual = RootManager.readStockSubscreenBool(appContext, key, enable)
+            RearHubRepository.setStockSensorStates(
+                gestureWakeup = RootManager.readStockSubscreenBool(appContext, "subscreen_gesture_wakeup", true),
+                faceUpWakeup = RootManager.readStockSubscreenBool(appContext, "sub_screen_face_up", true)
+            )
+            if (res.ok && actual == enable) {
+                RearHubRepository.showNotice(if (enable) "✓ Đã bật $label" else "✓ Đã tắt $label")
+            } else {
+                val detail = res.output.ifBlank { "exit=${res.exitCode}" }
+                RearHubRepository.showNotice("Chưa đổi được $label: $detail", isError = true, copyText = detail)
+            }
+        }
+    }
+
+    fun restoreStockSubscreenAsync() {
+        if (!initialized) return
+        scope.launch {
+            val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
+            if (target == null || target.displayId <= 0) {
+                RearHubRepository.showNotice("Không tìm thấy màn hình phụ (displayId ≠ 0)", isError = true)
+                return@launch
+            }
+            val res = RootManager.restoreStockSubscreen(target.displayId)
+            if (res.ok) {
+                RearHubRepository.showNotice("✓ Đã khôi phục màn hình phụ mặc định")
+            } else {
+                val detail = res.output.ifBlank { "exit=${res.exitCode}" }
+                RearHubRepository.showNotice("Chưa khôi phục được: $detail", isError = true, copyText = detail)
+            }
+        }
+    }
+
     private fun stopRearOverrides() {
+        restoreStockJob?.cancel()
+        restoreStockJob = null
         RearHubRepository.requestDismissIcon()
         keepAwakeJob?.cancel()
         keepAwakeJob = null
@@ -361,6 +404,17 @@ object RearDisplayEngine {
     suspend fun activateBankMode(reason: String = "Thủ công"): Boolean = debugToggleMutex.withLock {
         if (!initialized) return@withLock false
         stopRearOverrides()
+
+        // Restore Xiaomi stock subscreen onto Display #2 BEFORE turning off debugging/Shizuku
+        if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
+            val rear = RearDisplayInspector.findTargetRearDisplay(appContext, null)
+            if (rear != null && rear.displayId > 0) {
+                try {
+                    RootManager.restoreStockSubscreen(rear.displayId)
+                } catch (_: Exception) {
+                }
+            }
+        }
 
         val before = PermissionNavigator.readDevDebugStatus(appContext)
         RearHubRepository.setDevDebugStatus(before)
@@ -821,6 +875,16 @@ object RearDisplayEngine {
         if (bypassThrottle) {
             RearHubRepository.showNotice("✓ Đã hiện icon trên màn phụ (${safeDurationSec}s)")
         }
+
+        // Automatically return Display #2 to Xiaomi's stock SubScreenMainActivity after the icon finishes
+        restoreStockJob?.cancel()
+        val rearId = target.displayId
+        restoreStockJob = scope.launch {
+            delay(safeDurationSec * 1000L + 350L)
+            if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
+                RootManager.restoreStockSubscreen(rearId)
+            }
+        }
     }
 
     private suspend fun wakeRearScreen(reason: String) {
@@ -841,6 +905,10 @@ object RearDisplayEngine {
 
         lastWakeMs = now
         val res = RootManager.wakeRearDisplayOnly(target.displayId)
+        if (res.ok) {
+            // Ensure Xiaomi's stock subscreen owns Display #2 when user wakes it manually
+            RootManager.restoreStockSubscreen(target.displayId)
+        }
         if (!res.ok) {
             if (!ShizukuBridge.isReady()) {
                 RearHubRepository.setRootReady(false)

@@ -68,6 +68,12 @@ object RearHubRepository {
     private val _subscreenScanResult = MutableStateFlow<String?>(null)
     val subscreenScanResult: StateFlow<String?> = _subscreenScanResult.asStateFlow()
 
+    private val _stockGestureWakeup = MutableStateFlow(true)
+    val stockGestureWakeup: StateFlow<Boolean> = _stockGestureWakeup.asStateFlow()
+
+    private val _stockFaceUpWakeup = MutableStateFlow(true)
+    val stockFaceUpWakeup: StateFlow<Boolean> = _stockFaceUpWakeup.asStateFlow()
+
     private val _dismissIconEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val dismissIconEvents: SharedFlow<Unit> = _dismissIconEvents.asSharedFlow()
 
@@ -149,6 +155,11 @@ object RearHubRepository {
 
     fun setSubscreenScanResult(result: String?) {
         _subscreenScanResult.value = result
+    }
+
+    fun setStockSensorStates(gestureWakeup: Boolean, faceUpWakeup: Boolean) {
+        _stockGestureWakeup.value = gestureWakeup
+        _stockFaceUpWakeup.value = faceUpWakeup
     }
 
     fun requestDismissIcon() {

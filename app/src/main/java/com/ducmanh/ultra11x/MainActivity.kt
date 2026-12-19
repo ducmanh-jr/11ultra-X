@@ -1,11 +1,14 @@
 package com.ducmanh.ultra11x
 
 import android.Manifest
+import android.app.ActivityOptions
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -91,6 +94,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Guard: MainActivity must never occupy Display #2 (rear subscreen)
+        val launchedDisplayId = display?.displayId ?: Display.DEFAULT_DISPLAY
+        if (launchedDisplayId != Display.DEFAULT_DISPLAY) {
+            try {
+                val opts = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+                val relaunch = Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                startActivity(relaunch, opts.toBundle())
+            } catch (_: Exception) {
+            }
+            finish()
+            return
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 android.graphics.Color.WHITE,

@@ -114,6 +114,26 @@ object RootManager {
         return run("settings put system subscreen_display_time $timeoutMs")
     }
 
+    fun readStockSubscreenBool(context: Context, key: String, defaultValue: Boolean = true): Boolean {
+        return try {
+            Settings.System.getInt(context.contentResolver, key, if (defaultValue) 1 else 0) == 1
+        } catch (_: Exception) {
+            defaultValue
+        }
+    }
+
+    suspend fun setStockSubscreenBool(key: String, enable: Boolean): RootResult {
+        val v = if (enable) 1 else 0
+        return run("settings put system $key $v")
+    }
+
+    suspend fun restoreStockSubscreen(rearDisplayId: Int): RootResult {
+        if (rearDisplayId <= 0) {
+            return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
+        }
+        return run("am start -W --display $rearDisplayId -n com.xiaomi.misubscreenui/.SubScreenMainActivity")
+    }
+
     suspend fun wakeRearDisplayOnly(rearDisplayId: Int): RootResult {
         if (rearDisplayId <= 0) {
             return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
