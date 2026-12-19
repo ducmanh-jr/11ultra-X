@@ -8,12 +8,14 @@ import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.hardware.display.DisplayManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.Display
 import android.widget.Toast
+import com.ducmanh.ultra11x.BuildConfig
 import com.ducmanh.ultra11x.data.AppWakeMode
 import com.ducmanh.ultra11x.data.BankBlockReason
 import com.ducmanh.ultra11x.data.RearHubConfig
@@ -325,20 +327,82 @@ object RearDisplayEngine {
         if (!initialized) return
         scope.launch {
             RearHubRepository.setSubscreenScanBusy(true)
-            RearHubRepository.setSubscreenScanResult("Đang quét khóa ẩn subscreen / rear / flip / tilt...")
+            RearHubRepository.setSubscreenScanResult("Đang thu thập toàn bộ trạng thái ứng dụng, quyền, màn hình và khóa cảm biến...")
+            val localReport = buildLocalDiagnosticSnapshot()
             val res = RootManager.scanSubscreenSettingsKeys()
             RearHubRepository.setSubscreenScanBusy(false)
-            if (res.ok) {
-                val out = res.output.trim().ifBlank { "Không tìm thấy khóa nào phù hợp." }
-                RearHubRepository.setSubscreenScanResult(out)
-                RearHubRepository.setStatusLog("Đã quét xong các khóa cài đặt ẩn màn phụ.")
-                RearHubRepository.showNotice("✓ Đã quét xong khóa ẩn màn phụ")
+            val shellSection = if (res.ok) {
+                res.output.trim().ifBlank { "[shell]\nempty" }
             } else {
                 val detail = res.output.ifBlank { "exit=${res.exitCode}" }
-                val errMsg = "Chưa quét được (cần Shizuku/Root): $detail"
-                RearHubRepository.setSubscreenScanResult(errMsg)
-                RearHubRepository.showNotice(errMsg, isError = true, copyText = detail)
+                "[shell]\nunavailable=$detail"
             }
+            val fullReport = "$localReport\n$shellSection"
+            RearHubRepository.setSubscreenScanResult(fullReport)
+            if (res.ok) {
+                RearHubRepository.setStatusLog("Đã quét xong chẩn đoán toàn hệ thống.")
+                RearHubRepository.showNotice("✓ Đã quét xong chẩn đoán toàn hệ thống")
+            } else {
+                RearHubRepository.setStatusLog("Đã quét trạng thái app (chưa có shell Shizuku/Root).")
+                RearHubRepository.showNotice("Đã quét phần app (chưa có Shizuku/Root)")
+            }
+        }
+    }
+
+    private fun buildLocalDiagnosticSnapshot(): String {
+        val cfg = RearHubRepository.config.value
+        val devDebug = PermissionNavigator.readDevDebugStatus(appContext)
+        val displays = RearHubRepository.displays.value
+        val displayLines = if (displays.isEmpty()) {
+            "none"
+        } else {
+            displays.joinToString("\n") { d ->
+                "id=${d.displayId} name=${d.name} ${d.widthPx}x${d.heightPx} state=${d.stateName} default=${d.isDefault}"
+            }
+        }
+        return buildString {
+            appendLine("[app]")
+            appendLine("version=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            appendLine("pkg=${appContext.packageName}")
+            appendLine("shizuku_state=${ShizukuBridge.state.value} ready=${ShizukuBridge.isReady()} root_ready=${RearHubRepository.rootReady.value}")
+            appendLine("app_watcher_active=${RearHubRepository.appWatcherActive.value}")
+            appendLine("misubscreen_installed=${PermissionNavigator.isMiSubscreenInstalled(appContext)}")
+            appendLine("[device]")
+            appendLine("model=${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
+            appendLine("android=${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}) build=${Build.DISPLAY}")
+            appendLine("[permissions]")
+            appendLine(
+                "write_secure=${PermissionNavigator.hasWriteSecureSettings(appContext)} " +
+                    "usage=${PermissionNavigator.hasUsageAccess(appContext)} " +
+                    "overlay=${PermissionNavigator.canDrawOverlays(appContext)} " +
+                    "notif=${PermissionNavigator.hasPostNotificationPermission(appContext)} " +
+                    "battery=${PermissionNavigator.isIgnoringBatteryOptimizations(appContext)} " +
+                    "install=${PermissionNavigator.canRequestPackageInstalls(appContext)}"
+            )
+            appendLine(
+                "wifi_connected=${PermissionNavigator.isWifiConnected(appContext)} " +
+                    "usb_debug=${devDebug.usbDebugOn} wifi_debug=${devDebug.wifiDebugOn} bank_safe=${devDebug.isBankSafe}"
+            )
+            appendLine("[config]")
+            appendLine(
+                "timeout_sec=${cfg.timeoutSeconds} keep_awake=${cfg.keepAwakeEnforced} " +
+                    "show_icon=${cfg.showAppIconOnLaunch} icon_sec=${cfg.appIconDurationSec} icon_home=${cfg.showIconOnHome}"
+            )
+            appendLine(
+                "wake_on_app=${cfg.wakeOnAppLaunch} wake_mode=${cfg.appWakeMode} wake_pkgs=${cfg.appWakePackages.size} " +
+                    "auto_bank=${cfg.autoBankModeOnAppLaunch} bank_pkgs=${cfg.bankAppPackages.size}"
+            )
+            appendLine(
+                "stock_gesture_wakeup=${RearHubRepository.stockGestureWakeup.value} " +
+                    "stock_face_up=${RearHubRepository.stockFaceUpWakeup.value} " +
+                    "system_timeout_ms=${RearHubRepository.systemTimeoutMs.value}"
+            )
+            appendLine("[displays_local]")
+            appendLine(displayLines)
+            appendLine("[logs]")
+            appendLine("status_log=${RearHubRepository.statusLog.value}")
+            appendLine("last_raw_error=${RearHubRepository.lastRawError.value ?: "none"}")
+            append("bank_feedback=${RearHubRepository.bankActionFeedback.value ?: "none"}")
         }
     }
 

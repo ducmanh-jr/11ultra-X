@@ -294,14 +294,14 @@ fun FeaturesScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Khóa ẩn màn hình phụ",
+                        text = "Chẩn đoán toàn hệ thống",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = HyperOsColors.TextPrimary
                     )
                     if (!scanResult.isNullOrBlank()) {
                         Text(
-                            text = "Sao chép",
+                            text = "Sao chép tất cả",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = HyperOsColors.Accent,
@@ -309,7 +309,7 @@ fun FeaturesScreen(
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("subscreen_keys", scanResult))
+                                    cm.setPrimaryClip(ClipData.newPlainText("ultra11x_diag", scanResult))
                                     Toast.makeText(context, "Đã sao chép", Toast.LENGTH_SHORT).show()
                                 }
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -320,7 +320,7 @@ fun FeaturesScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(260.dp)
+                        .height(340.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(HyperOsColors.SurfaceHint)
                         .verticalScroll(rememberScrollState())
@@ -559,12 +559,8 @@ fun FeaturesScreen(
         item {
             HyperOsNavRow(
                 title = "Quét khóa cảm biến",
-                dimmed = !isPrivileged,
+                value = "Chẩn đoán",
                 onClick = {
-                    if (!isPrivileged) {
-                        showShizukuGuide = true
-                        return@HyperOsNavRow
-                    }
                     onScanSubscreenKeys()
                     showScanSheet = true
                 }

@@ -235,14 +235,24 @@ object RootManager {
 
     suspend fun scanSubscreenSettingsKeys(): RootResult {
         return run(
-            "for ns in system secure global; do " +
+            "echo \"[shell_identity]\"; " +
+                "id; " +
+                "echo \"miui=\$(getprop ro.miui.ui.version.name) inc=\$(getprop ro.build.version.incremental) adbinput=\$(getprop persist.security.adbinput)\"; " +
+                "echo \"[debugging_bank]\"; " +
+                "echo \"adb_enabled=\$(settings get global adb_enabled) adb_wifi_enabled=\$(settings get global adb_wifi_enabled) dev=\$(settings get global development_settings_enabled)\"; " +
+                "for ns in system secure global; do " +
                 "echo \"[\$ns]\"; " +
-                "settings list \$ns | grep -iE 'subscreen|sub_screen|rear|flip|tilt|aod_rear|back_screen' || true; " +
+                "settings list \$ns | grep -iE 'subscreen|sub_screen|rear|flip|tilt|aod_rear|back_screen|wake_gesture|double_tap' || true; " +
                 "done; " +
-                "echo \"[subscreen_components]\"; " +
-                "dumpsys package com.xiaomi.misubscreenui | grep -iE 'Activity|Service|Receiver' | head -n 25 || true; " +
+                "echo \"[display2_state]\"; " +
+                "dumpsys display | grep -iE 'Display Id=2|mDisplayId=2|mState=|mScreenState=' | head -n 15 || true; " +
                 "echo \"[display2_top]\"; " +
-                "dumpsys activity activities | grep -iE 'Display #2|ResumedActivity|misubscreenui|RearAppIcon' | head -n 15 || true"
+                "dumpsys activity activities | grep -iE 'Display #2|ResumedActivity|topResumedActivity|misubscreenui|ultra11x|RearAppIcon' | head -n 20 || true; " +
+                "echo \"[subscreen_pkg]\"; " +
+                "dumpsys package com.xiaomi.misubscreenui | grep -iE 'User 0:|enabled=|stopped=|installed=|SubScreenMainActivity|LightNotificationService' | head -n 20 || true; " +
+                "echo \"[app_services]\"; " +
+                "dumpsys activity services com.ducmanh.ultra11x | grep -iE 'ServiceRecord|app=|isForeground=|RearKeepAliveService' | head -n 15 || true; " +
+                "dumpsys activity services com.xiaomi.misubscreenui | grep -iE 'ServiceRecord|app=|LightNotificationService' | head -n 10 || true"
         )
     }
 }
