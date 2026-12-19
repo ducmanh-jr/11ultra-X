@@ -347,11 +347,20 @@ object RearDisplayEngine {
         }
     }
 
-    suspend fun activateBankMode(reason: String = "Thủ công"): Boolean = debugToggleMutex.withLock {
-        if (!initialized) return@withLock false
+    private fun stopRearOverrides() {
         RearHubRepository.requestDismissIcon()
         keepAwakeJob?.cancel()
         keepAwakeJob = null
+    }
+
+    fun onMainUiFinishing() {
+        if (!initialized) return
+        stopRearOverrides()
+    }
+
+    suspend fun activateBankMode(reason: String = "Thủ công"): Boolean = debugToggleMutex.withLock {
+        if (!initialized) return@withLock false
+        stopRearOverrides()
 
         val before = PermissionNavigator.readDevDebugStatus(appContext)
         RearHubRepository.setDevDebugStatus(before)
@@ -383,11 +392,12 @@ object RearDisplayEngine {
         }
 
         if (after.isBankSafe) {
+            stopRearOverrides()
             RearHubRepository.setBankActionFeedback(null)
             RearHubRepository.setStatusLog(
-                "✓ Đã tắt Gỡ lỗi USB & Wi-Fi ($reason) — Sẵn sàng vào Ngân hàng! (Giữ nguyên Tùy chọn nhà phát triển & thời gian sáng màn phụ)"
+                "✓ Đã tắt Gỡ lỗi USB & Wi-Fi ($reason) — Quay về mặc định & an toàn vào Ngân hàng."
             )
-            RearHubRepository.showNotice("✓ Đã tắt Gỡ lỗi USB & Wi-Fi")
+            RearHubRepository.showNotice("✓ Đã tắt gỡ lỗi — quay về mặc định")
             return@withLock true
         }
 
@@ -537,8 +547,15 @@ object RearDisplayEngine {
                     RearHubRepository.setBankActionFeedback(msg)
                     RearHubRepository.showNotice(msg, isError = true, copyText = shellErr ?: direct.error ?: msg)
                 } else {
+                    if (after.isBankSafe) {
+                        stopRearOverrides()
+                        RearHubRepository.setRootReady(false)
+                    }
                     RearHubRepository.setBankActionFeedback(null)
-                    RearHubRepository.showNotice(if (enable) "✓ Đã bật Gỡ lỗi USB" else "✓ Đã tắt Gỡ lỗi USB")
+                    RearHubRepository.showNotice(
+                        if (after.isBankSafe) "✓ Đã tắt gỡ lỗi — quay về mặc định"
+                        else if (enable) "✓ Đã bật Gỡ lỗi USB" else "✓ Đã tắt Gỡ lỗi USB"
+                    )
                 }
             }
         }
@@ -601,8 +618,15 @@ object RearDisplayEngine {
                     RearHubRepository.setBankActionFeedback(msg)
                     RearHubRepository.showNotice(msg, isError = true, copyText = shellErr ?: direct.error ?: msg)
                 } else {
+                    if (after.isBankSafe) {
+                        stopRearOverrides()
+                        RearHubRepository.setRootReady(false)
+                    }
                     RearHubRepository.setBankActionFeedback(null)
-                    RearHubRepository.showNotice(if (enable) "✓ Đã bật Gỡ lỗi Wi-Fi" else "✓ Đã tắt Gỡ lỗi Wi-Fi")
+                    RearHubRepository.showNotice(
+                        if (after.isBankSafe) "✓ Đã tắt gỡ lỗi — quay về mặc định"
+                        else if (enable) "✓ Đã bật Gỡ lỗi Wi-Fi" else "✓ Đã tắt Gỡ lỗi Wi-Fi"
+                    )
                 }
             }
         }
@@ -993,6 +1017,12 @@ object RearDisplayEngine {
             }
             return
         }
+
+        // Strict isolation: when debugging is off (Bank/default mode) or Shizuku/Root isn't active,
+        // do not touch the rear display at all — preserve stock Xiaomi behavior 100%.
+        val debugStatus = PermissionNavigator.readDevDebugStatus(appContext)
+        if (debugStatus.isBankSafe) return
+        if (!ShizukuBridge.isReady() && !RearHubRepository.rootReady.value) return
 
         val matchesFilter = cfg.appWakeMode == AppWakeMode.ANY_APP ||
             latestPkg in cfg.appWakePackages

@@ -240,6 +240,13 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            RearDisplayEngine.onMainUiFinishing()
+        }
+        super.onDestroy()
+    }
 }
 
 @Composable
