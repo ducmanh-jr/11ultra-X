@@ -236,6 +236,24 @@ object RearDisplayEngine {
         }
     }
 
+    fun scanSubscreenSettingsAsync() {
+        if (!initialized) return
+        scope.launch {
+            RearHubRepository.setSubscreenScanBusy(true)
+            RearHubRepository.setSubscreenScanResult("Đang quét khóa ẩn subscreen / rear / flip / tilt...")
+            val res = RootManager.scanSubscreenSettingsKeys()
+            RearHubRepository.setSubscreenScanBusy(false)
+            if (res.ok) {
+                val out = res.output.trim().ifBlank { "Không tìm thấy khóa nào phù hợp." }
+                RearHubRepository.setSubscreenScanResult(out)
+                RearHubRepository.setStatusLog("Đã quét xong các khóa cài đặt ẩn màn phụ.")
+            } else {
+                val detail = res.output.ifBlank { "exit=${res.exitCode}" }
+                RearHubRepository.setSubscreenScanResult("Chưa quét được (cần Shizuku/Root đang chạy): $detail")
+            }
+        }
+    }
+
     fun activateBankModeAsync(onFallbackOpenDevOptions: () -> Unit) {
         if (!initialized) return
         scope.launch {

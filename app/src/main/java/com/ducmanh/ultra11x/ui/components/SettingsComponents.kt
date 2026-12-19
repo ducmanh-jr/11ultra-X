@@ -35,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -221,5 +223,40 @@ fun <T> PillSelector(
                 )
             }
         }
+    }
+}
+
+fun formatSystemTimeoutMs(ms: Long): String = when {
+    ms >= 2_000_000_000L -> "Luôn sáng"
+    ms >= 60_000L && ms % 60_000L == 0L -> "${ms / 60_000L} phút (${ms / 1000L}s)"
+    else -> "${ms / 1000L}s"
+}
+
+@Composable
+fun DebugFlagChip(
+    label: String,
+    isOn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val bgColor = if (isOn) Color(0xFFFEF3C7) else Color(0xFFDCFCE7)
+    val textColor = if (isOn) Color(0xFFB45309) else Color(0xFF15803D)
+    OutlinedCard(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = bgColor),
+        border = BorderStroke(1.dp, if (isOn) Color(0xFFFCD34D) else Color(0xFF86EFAC))
+    ) {
+        Text(
+            text = "$label: ${if (isOn) "BẬT" else "TẮT"}",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = textColor,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 7.dp)
+        )
     }
 }

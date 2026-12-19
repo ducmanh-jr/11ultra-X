@@ -11,8 +11,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,8 +38,9 @@ import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.shizuku.ShizukuBridge
+import com.ducmanh.ultra11x.ui.AdvancedScreen
+import com.ducmanh.ultra11x.ui.BasicScreen
 import com.ducmanh.ultra11x.ui.PermissionHubScreen
-import com.ducmanh.ultra11x.ui.SettingsScreen
 import com.ducmanh.ultra11x.ui.UpdateDialog
 import com.ducmanh.ultra11x.updater.GitHubReleaseInfo
 import com.ducmanh.ultra11x.updater.GitHubUpdater
@@ -133,12 +135,18 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = tabIndex == 0,
                                 onClick = { tabIndex = 0 },
-                                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                label = { Text("Cài đặt") }
+                                icon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                                label = { Text("Cơ bản") }
                             )
                             NavigationBarItem(
                                 selected = tabIndex == 1,
                                 onClick = { tabIndex = 1 },
+                                icon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+                                label = { Text("Nâng cao") }
+                            )
+                            NavigationBarItem(
+                                selected = tabIndex == 2,
+                                onClick = { tabIndex = 2 },
                                 icon = { Icon(Icons.Default.Security, contentDescription = null) },
                                 label = { Text("Cấp quyền") }
                             )
@@ -147,13 +155,18 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
                         when (tabIndex) {
-                            0 -> SettingsScreen(
+                            0 -> BasicScreen(
                                 onWakeRearNow = {
                                     RearDisplayEngine.wakeRearScreenAsync("Bật thủ công")
                                 },
                                 onSelectTimeout = { sec ->
                                     RearDisplayEngine.applyTimeoutSeconds(sec)
                                 },
+                                onRefresh = {
+                                    RearDisplayEngine.refreshStatus(probeRoot = true)
+                                }
+                            )
+                            1 -> AdvancedScreen(
                                 onRefresh = {
                                     RearDisplayEngine.refreshStatus(probeRoot = true)
                                 },
@@ -177,6 +190,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onGrantOneTapPermission = {
                                     RearDisplayEngine.grantOneTapPermissionAsync()
+                                },
+                                onScanSubscreenKeys = {
+                                    RearDisplayEngine.scanSubscreenSettingsAsync()
                                 }
                             )
                             else -> PermissionHubScreen(

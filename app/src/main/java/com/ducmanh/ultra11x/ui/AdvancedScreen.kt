@@ -1,5 +1,9 @@
 package com.ducmanh.ultra11x.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,12 +18,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,10 +46,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -54,6 +60,7 @@ import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.shizuku.ShizukuBridge
 import com.ducmanh.ultra11x.shizuku.ShizukuState
+import com.ducmanh.ultra11x.ui.components.DebugFlagChip
 import com.ducmanh.ultra11x.ui.components.PillSelector
 import com.ducmanh.ultra11x.ui.components.SettingNavRow
 import com.ducmanh.ultra11x.ui.components.SettingSwitchRow
@@ -61,27 +68,26 @@ import com.ducmanh.ultra11x.ui.components.SettingsDivider
 import com.ducmanh.ultra11x.ui.components.SettingsSection
 
 @Composable
-fun SettingsScreen(
-    onWakeRearNow: () -> Unit,
-    onSelectTimeout: (Int) -> Unit,
+fun AdvancedScreen(
     onRefresh: () -> Unit,
     onTestAppIcon: () -> Unit,
     onActivateBankMode: () -> Unit,
     onEnableDebugBack: () -> Unit,
-    onGrantOneTapPermission: () -> Unit
+    onGrantOneTapPermission: () -> Unit,
+    onScanSubscreenKeys: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val config by RearHubRepository.config.collectAsState()
-    val displays by RearHubRepository.displays.collectAsState()
-    val systemTimeoutMs by RearHubRepository.systemTimeoutMs.collectAsState()
     val statusLog by RearHubRepository.statusLog.collectAsState()
     val shizukuState by ShizukuBridge.state.collectAsState()
     val rootReady by RearHubRepository.rootReady.collectAsState()
     val devStatus by RearHubRepository.devDebugStatus.collectAsState()
     val bankActionBusy by RearHubRepository.bankActionBusy.collectAsState()
     val bankActionFeedback by RearHubRepository.bankActionFeedback.collectAsState()
+    val scanBusy by RearHubRepository.subscreenScanBusy.collectAsState()
+    val scanResult by RearHubRepository.subscreenScanResult.collectAsState()
 
     var resumeTick by remember { mutableIntStateOf(0) }
     var showAppPicker by remember { mutableStateOf(false) }
@@ -103,10 +109,6 @@ fun SettingsScreen(
     }
     val hasOneTapPerm = remember(resumeTick, statusLog, bankActionFeedback, bankActionBusy) {
         PermissionNavigator.hasWriteSecureSettings(context)
-    }
-
-    val rearDisplay = remember(displays) {
-        displays.firstOrNull { !it.isDefault }
     }
 
     if (showAppPicker) {
@@ -140,35 +142,27 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Top Status & Quick Test Card
+        // 1. Shizuku / Root Status Card
         item {
             OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.outlinedCardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                border = BorderStroke(
+                    1.dp,
+                    if (shizukuState == ShizukuState.READY || rootReady) {
+                        Color(0xFF86EFAC)
+                    } else {
+                        Color(0xFFE2E8F0)
+                    }
+                )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Màn hình phụ Mi 11 Ultra",
+                        text = "Trạng thái nâng cao (Shizuku / Root)",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF0F172A)
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = if (rearDisplay != null) {
-                            "● Đã thấy màn phụ: ID=${rearDisplay.displayId} (${rearDisplay.widthPx}×${rearDisplay.heightPx}) • ${rearDisplay.stateName}"
-                        } else {
-                            "○ Chưa phát hiện màn hình phụ (displayId ≠ 0)"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = when {
-                            rearDisplay == null -> Color(0xFF64748B)
-                            rearDisplay.stateName == "ON" -> Color(0xFF16A34A)
-                            else -> Color(0xFFD97706)
-                        }
                     )
                     Spacer(Modifier.height(4.dp))
                     when {
@@ -205,7 +199,7 @@ fun SettingsScreen(
                                 color = Color(0xFFD97706)
                             )
                             Spacer(Modifier.height(8.dp))
-                            OutlinedButton(
+                            Button(
                                 onClick = {
                                     if (shizukuState == ShizukuState.PERMISSION_REQUIRED) {
                                         ShizukuBridge.requestPermission()
@@ -213,7 +207,11 @@ fun SettingsScreen(
                                         ShizukuBridge.openOrInstallShizuku(context)
                                     }
                                 },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0284C7),
+                                    contentColor = Color.White
+                                )
                             ) {
                                 Text(
                                     when (shizukuState) {
@@ -234,30 +232,18 @@ fun SettingsScreen(
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = onWakeRearNow,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF0284C7),
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text("Bật sáng màn phụ")
-                        }
-                        OutlinedButton(
-                            onClick = onRefresh,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Quét lại")
-                        }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onRefresh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Quét lại kết nối")
                     }
                 }
             }
         }
 
-        // 2. Bank Mode Card (1-tap shutdown of Dev Options, USB & Wi-Fi Debugging)
+        // 2. Bank Mode Card (moved here as requested)
         item {
             SettingsSection(title = "CHẾ ĐỘ NGÂN HÀNG") {
                 Row(
@@ -452,46 +438,9 @@ fun SettingsScreen(
             }
         }
 
-        // 3. Stock Rear Screen Timeout
+        // 4. Advanced Automation (keep awake + wake on app launch)
         item {
-            SettingsSection(title = "THỜI GIAN SÁNG MÀN HÌNH PHỤ") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.Timer,
-                        contentDescription = null,
-                        tint = Color(0xFF0284C7),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Mặc định Xiaomi là 30 giây. Chọn mức mới để áp dụng ngay cho màn hình phụ.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF475569)
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = systemTimeoutMs?.let {
-                        "Hệ thống hiện tại: ${formatSystemTimeoutMs(it)}"
-                    } ?: "Hệ thống hiện tại: chưa đọc được (mặc định 30s)",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF0284C7)
-                )
-                Spacer(Modifier.height(10.dp))
-                PillSelector(
-                    options = listOf(
-                        30 to "30s",
-                        60 to "60s",
-                        120 to "120s",
-                        300 to "5 phút",
-                        0 to "Luôn sáng"
-                    ),
-                    selected = config.timeoutSeconds,
-                    onSelect = onSelectTimeout,
-                    scrollable = true
-                )
-                SettingsDivider()
+            SettingsSection(title = "TỰ ĐỘNG NÂNG CAO") {
                 SettingSwitchRow(
                     icon = Icons.Outlined.LightMode,
                     title = "Giữ sáng đủ thời gian đã chọn",
@@ -501,12 +450,7 @@ fun SettingsScreen(
                         RearHubRepository.updateConfig { it.copy(keepAwakeEnforced = enabled) }
                     }
                 )
-            }
-        }
-
-        // 3. Auto-wake on App Launch
-        item {
-            SettingsSection(title = "TỰ SÁNG KHI MỞ ỨNG DỤNG") {
+                SettingsDivider()
                 SettingSwitchRow(
                     icon = Icons.Outlined.Visibility,
                     title = "Tự bật sáng màn hình phụ",
@@ -552,40 +496,66 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-}
 
-private fun formatSystemTimeoutMs(ms: Long): String = when {
-    ms >= 2_000_000_000L -> "Luôn sáng"
-    ms >= 60_000L && ms % 60_000L == 0L -> "${ms / 60_000L} phút (${ms / 1000L}s)"
-    else -> "${ms / 1000L}s"
-}
-
-@Composable
-private fun DebugFlagChip(
-    label: String,
-    isOn: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val bgColor = if (isOn) Color(0xFFFEF3C7) else Color(0xFFDCFCE7)
-    val textColor = if (isOn) Color(0xFFB45309) else Color(0xFF15803D)
-    OutlinedCard(
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.outlinedCardColors(containerColor = bgColor),
-        border = BorderStroke(1.dp, if (isOn) Color(0xFFFCD34D) else Color(0xFF86EFAC))
-    ) {
-        Text(
-            text = "$label: ${if (isOn) "BẬT" else "TẮT"}",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = textColor,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 7.dp)
-        )
+        // 5. Hidden Subscreen / Sensor Keys Scanner (read-only diagnostic for tilt/flip sensor)
+        item {
+            SettingsSection(title = "CHẨN ĐOÁN CẢM BIẾN NGHIÊNG & KHÓA ẨN") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = Color(0xFF0284C7),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Quét các khóa ẩn subscreen / rear / flip / tilt trên HyperOS để xem có thể tắt riêng cảm biến nghiêng hay không.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF475569)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        enabled = !scanBusy,
+                        onClick = onScanSubscreenKeys,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (scanBusy) "Đang quét..." else "Quét khóa ẩn")
+                    }
+                    if (!scanResult.isNullOrBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("subscreen_keys", scanResult))
+                                Toast.makeText(context, "Đã sao chép kết quả quét", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text("Sao chép")
+                        }
+                    }
+                }
+                if (!scanResult.isNullOrBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.outlinedCardColors(containerColor = Color(0xFFF8FAFC)),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    ) {
+                        SelectionContainer {
+                            Text(
+                                text = scanResult!!,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                color = Color(0xFF334155),
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

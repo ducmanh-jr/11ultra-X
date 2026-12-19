@@ -169,4 +169,13 @@ object RootManager {
     suspend fun grantWriteSecureSettings(context: Context): RootResult {
         return run("pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS")
     }
+
+    suspend fun scanSubscreenSettingsKeys(): RootResult {
+        return run(
+            "for ns in system secure global; do " +
+                "echo \"[\$ns]\"; " +
+                "settings list \$ns | grep -iE 'subscreen|sub_screen|rear|flip|tilt|aod_rear|back_screen' || true; " +
+                "done"
+        )
+    }
 }

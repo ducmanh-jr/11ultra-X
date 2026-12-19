@@ -40,6 +40,12 @@ object RearHubRepository {
     private val _bankActionFeedback = MutableStateFlow<String?>(null)
     val bankActionFeedback: StateFlow<String?> = _bankActionFeedback.asStateFlow()
 
+    private val _subscreenScanBusy = MutableStateFlow(false)
+    val subscreenScanBusy: StateFlow<Boolean> = _subscreenScanBusy.asStateFlow()
+
+    private val _subscreenScanResult = MutableStateFlow<String?>(null)
+    val subscreenScanResult: StateFlow<String?> = _subscreenScanResult.asStateFlow()
+
     private val _dismissIconEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val dismissIconEvents: SharedFlow<Unit> = _dismissIconEvents.asSharedFlow()
 
@@ -89,6 +95,14 @@ object RearHubRepository {
 
     fun setBankActionFeedback(message: String?) {
         _bankActionFeedback.value = message
+    }
+
+    fun setSubscreenScanBusy(busy: Boolean) {
+        _subscreenScanBusy.value = busy
+    }
+
+    fun setSubscreenScanResult(result: String?) {
+        _subscreenScanResult.value = result
     }
 
     fun requestDismissIcon() {
