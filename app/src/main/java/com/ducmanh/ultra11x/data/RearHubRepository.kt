@@ -49,6 +49,9 @@ object RearHubRepository {
     private val _bankActionFeedback = MutableStateFlow<String?>(null)
     val bankActionFeedback: StateFlow<String?> = _bankActionFeedback.asStateFlow()
 
+    private val _lastRawError = MutableStateFlow<String?>(null)
+    val lastRawError: StateFlow<String?> = _lastRawError.asStateFlow()
+
     private val _subscreenScanBusy = MutableStateFlow(false)
     val subscreenScanBusy: StateFlow<Boolean> = _subscreenScanBusy.asStateFlow()
 
@@ -111,6 +114,10 @@ object RearHubRepository {
 
     fun setBankActionFeedback(message: String?) {
         _bankActionFeedback.value = message
+    }
+
+    fun setLastRawError(error: String?) {
+        _lastRawError.value = error
     }
 
     fun setSubscreenScanBusy(busy: Boolean) {

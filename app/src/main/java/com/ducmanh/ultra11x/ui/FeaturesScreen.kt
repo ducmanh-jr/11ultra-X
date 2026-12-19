@@ -79,6 +79,7 @@ fun FeaturesScreen(
     val rootReady by RearHubRepository.rootReady.collectAsState()
     val scanBusy by RearHubRepository.subscreenScanBusy.collectAsState()
     val scanResult by RearHubRepository.subscreenScanResult.collectAsState()
+    val lastRawError by RearHubRepository.lastRawError.collectAsState()
 
     val isPrivileged = shizukuState == ShizukuState.READY || rootReady
 
@@ -89,7 +90,35 @@ fun FeaturesScreen(
     var showScanSheet by remember { mutableStateOf(false) }
     var showShizukuGuide by remember { mutableStateOf(false) }
     var showUsageGuide by remember { mutableStateOf(false) }
+    var showErrorSheet by remember { mutableStateOf(false) }
     var resumeTick by remember { mutableIntStateOf(0) }
+
+    androidx.compose.runtime.LaunchedEffect(lastRawError) {
+        if (!lastRawError.isNullOrBlank()) {
+            showErrorSheet = true
+        }
+    }
+
+    if (showErrorSheet && !lastRawError.isNullOrBlank()) {
+        HyperOsGuideSheet(
+            title = "Chi tiết lỗi từ Shizuku",
+            message = "Sao chép nội dung bên dưới gửi lại để kiểm tra đúng nguyên nhân trên máy bạn.",
+            rawError = lastRawError,
+            onCopyRawError = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("ultra11x_error", lastRawError))
+                Toast.makeText(context, "Đã sao chép lỗi", Toast.LENGTH_SHORT).show()
+            },
+            primaryLabel = "Mở Shizuku",
+            onPrimary = { ShizukuBridge.openOrInstallShizuku(context) },
+            secondaryLabel = "Đóng",
+            onSecondary = { RearHubRepository.setLastRawError(null) },
+            onDismiss = {
+                showErrorSheet = false
+                RearHubRepository.setLastRawError(null)
+            }
+        )
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->

@@ -438,6 +438,8 @@ fun HyperOsGuideSheet(
     title: String,
     message: String,
     steps: List<Pair<Int, String>> = emptyList(),
+    rawError: String? = null,
+    onCopyRawError: (() -> Unit)? = null,
     primaryLabel: String,
     onPrimary: () -> Unit,
     secondaryLabel: String? = null,
@@ -470,6 +472,50 @@ fun HyperOsGuideSheet(
                 lineHeight = 19.sp,
                 color = HyperOsColors.TextSecondary
             )
+            if (!rawError.isNullOrBlank()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(HyperOsColors.SurfaceHint)
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (onCopyRawError != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Chi tiết lỗi thật",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = HyperOsColors.TextSecondary
+                            )
+                            Text(
+                                text = "Sao chép",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = HyperOsColors.Accent,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onCopyRawError() }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(
+                            text = rawError,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = HyperOsColors.Error
+                        )
+                    }
+                }
+            }
             if (steps.isNotEmpty()) {
                 Column(
                     modifier = Modifier

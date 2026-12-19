@@ -80,6 +80,7 @@ fun ShizukuScreen(
     val bankActionBusy by RearHubRepository.bankActionBusy.collectAsState()
     val bankActionFeedback by RearHubRepository.bankActionFeedback.collectAsState()
     val hasOneTapPerm by RearHubRepository.hasOneTapPermission.collectAsState()
+    val lastRawError by RearHubRepository.lastRawError.collectAsState()
 
     var resumeTick by remember { mutableIntStateOf(0) }
     var showBankAppPicker by remember { mutableStateOf(false) }
@@ -153,11 +154,19 @@ fun ShizukuScreen(
             )
             BankBlockReason.NEED_MIUI_SECURITY_SETTING -> HyperOsGuideSheet(
                 title = "HyperOS đang chặn thao tác",
-                message = "Trên Xiaomi, khi tắt Gỡ lỗi USB máy có thể tự tắt mục bảo mật đi kèm.",
+                message = "Xem chi tiết lỗi thật bên dưới — bạn có thể sao chép gửi lại để xử lý đúng nguyên nhân.",
                 steps = listOf(
-                    1 to "Vào Tùy chọn nhà phát triển",
-                    2 to "Bật 'Gỡ lỗi USB (Cài đặt bảo mật)' rồi thử lại"
+                    1 to "Thử tắt rồi bật lại 'Gỡ lỗi USB (Cài đặt bảo mật)'",
+                    2 to "Mở Shizuku bấm khởi động lại dịch vụ"
                 ),
+                rawError = lastRawError,
+                onCopyRawError = {
+                    if (!lastRawError.isNullOrBlank()) {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("ultra11x_error", lastRawError))
+                        Toast.makeText(context, "Đã sao chép lỗi", Toast.LENGTH_SHORT).show()
+                    }
+                },
                 primaryLabel = "Mở Tùy chọn nhà phát triển",
                 onPrimary = { PermissionNavigator.openDeveloperOptions(context) },
                 secondaryLabel = "Xem lệnh cáp USB (ADB)",

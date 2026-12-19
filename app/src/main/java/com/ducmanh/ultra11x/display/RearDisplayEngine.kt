@@ -266,6 +266,7 @@ object RearDisplayEngine {
             RearHubRepository.setSystemTimeoutMs(actual)
 
             if (res.ok) {
+                RearHubRepository.setLastRawError(null)
                 RearHubRepository.updateConfig { it.copy(timeoutSeconds = seconds) }
                 RearHubRepository.setRootReady(true)
                 RearHubRepository.setStatusLog(
@@ -276,9 +277,26 @@ object RearDisplayEngine {
                     RearHubRepository.setRootReady(false)
                 }
                 val detail = res.output.ifBlank { "exit=${res.exitCode}" }
+                val diag = try {
+                    RootManager.collectShellDiagnostic()
+                } catch (_: Exception) {
+                    ""
+                }
+                val full = buildString {
+                    append("cmd=settings put system subscreen_display_time ")
+                    append(ms)
+                    append("\nexit=")
+                    append(res.exitCode)
+                    append('\n')
+                    append(detail)
+                    if (diag.isNotBlank()) {
+                        append("\n---\n")
+                        append(diag)
+                    }
+                }
+                RearHubRepository.setLastRawError(full)
                 val msg = "Chưa đổi được thời gian sáng: $detail"
                 RearHubRepository.setStatusLog(msg)
-                Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -660,6 +678,7 @@ object RearDisplayEngine {
             RearHubRepository.setBankActionBusy(false)
 
             if (granted) {
+                RearHubRepository.setLastRawError(null)
                 val msg = "✓ Đã cấp quyền bật/tắt 1 chạm vĩnh viễn! Giờ bạn có thể chạm nút/Widget bật tắt trực tiếp."
                 RearHubRepository.setStatusLog(msg)
                 RearHubRepository.setBankActionFeedback(msg)
@@ -672,6 +691,22 @@ object RearDisplayEngine {
                 val detail = res.output.ifBlank {
                     if (res.ok) "Hệ thống chưa xác nhận quyền WRITE_SECURE_SETTINGS" else "exit=${res.exitCode}"
                 }
+                val diag = try {
+                    RootManager.collectShellDiagnostic()
+                } catch (_: Exception) {
+                    ""
+                }
+                val full = buildString {
+                    append("cmd=pm grant WRITE_SECURE_SETTINGS\nexit=")
+                    append(res.exitCode)
+                    append('\n')
+                    append(detail)
+                    if (diag.isNotBlank()) {
+                        append("\n---\n")
+                        append(diag)
+                    }
+                }
+                RearHubRepository.setLastRawError(full)
                 val needsSecuritySetting = (res.ok && !granted) ||
                     listOf(
                         "SecurityException",
@@ -683,7 +718,7 @@ object RearDisplayEngine {
                     ).any { detail.contains(it, ignoreCase = true) }
                 val msg = if (needsSecuritySetting) {
                     RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
-                    "Bật 'Gỡ lỗi USB (Cài đặt bảo mật)' trong Tùy chọn NP rồi thử lại"
+                    "Chưa cấp được: $detail"
                 } else {
                     "Chưa cấp được: $detail"
                 }

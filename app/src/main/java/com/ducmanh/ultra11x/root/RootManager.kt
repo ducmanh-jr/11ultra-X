@@ -202,7 +202,15 @@ object RootManager {
     }
 
     suspend fun grantWriteSecureSettings(context: Context): RootResult {
-        return run("pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS")
+        val pkg = context.packageName
+        val first = run("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS")
+        if (first.ok) return first
+        return run("pm grant --user 0 $pkg android.permission.WRITE_SECURE_SETTINGS")
+    }
+
+    suspend fun collectShellDiagnostic(): String {
+        val res = run("id; getprop persist.security.adbinput; settings get global adb_enabled; settings get global adb_wifi_enabled")
+        return res.output.ifBlank { "diag_exit=${res.exitCode}" }
     }
 
     suspend fun scanSubscreenSettingsKeys(): RootResult {
