@@ -80,6 +80,8 @@ fun SettingsScreen(
     val shizukuState by ShizukuBridge.state.collectAsState()
     val rootReady by RearHubRepository.rootReady.collectAsState()
     val devStatus by RearHubRepository.devDebugStatus.collectAsState()
+    val bankActionBusy by RearHubRepository.bankActionBusy.collectAsState()
+    val bankActionFeedback by RearHubRepository.bankActionFeedback.collectAsState()
 
     var resumeTick by remember { mutableIntStateOf(0) }
     var showAppPicker by remember { mutableStateOf(false) }
@@ -99,7 +101,7 @@ fun SettingsScreen(
     val hasUsageAccess = remember(resumeTick) {
         PermissionNavigator.hasUsageAccess(context)
     }
-    val hasOneTapPerm = remember(resumeTick, statusLog) {
+    val hasOneTapPerm = remember(resumeTick, statusLog, bankActionFeedback, bankActionBusy) {
         PermissionNavigator.hasWriteSecureSettings(context)
     }
 
@@ -291,11 +293,27 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 if (!hasOneTapPerm && shizukuState == ShizukuState.READY) {
                     OutlinedButton(
+                        enabled = !bankActionBusy,
                         onClick = onGrantOneTapPermission,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Cấp quyền bật/tắt 1 chạm (làm 1 lần duy nhất)")
+                        Text(
+                            if (bankActionBusy) "Đang cấp quyền..." else "Cấp quyền bật/tắt 1 chạm (làm 1 lần duy nhất)"
+                        )
                     }
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (bankActionFeedback != null) {
+                    Text(
+                        text = bankActionFeedback!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = if (bankActionFeedback!!.startsWith("✓")) {
+                            Color(0xFF16A34A)
+                        } else {
+                            Color(0xFFD97706)
+                        }
+                    )
                     Spacer(Modifier.height(8.dp))
                 }
                 if (!devStatus.isBankSafe) {

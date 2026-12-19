@@ -34,6 +34,12 @@ object RearHubRepository {
     private val _devDebugStatus = MutableStateFlow(DevDebugStatus())
     val devDebugStatus: StateFlow<DevDebugStatus> = _devDebugStatus.asStateFlow()
 
+    private val _bankActionBusy = MutableStateFlow(false)
+    val bankActionBusy: StateFlow<Boolean> = _bankActionBusy.asStateFlow()
+
+    private val _bankActionFeedback = MutableStateFlow<String?>(null)
+    val bankActionFeedback: StateFlow<String?> = _bankActionFeedback.asStateFlow()
+
     private val _dismissIconEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val dismissIconEvents: SharedFlow<Unit> = _dismissIconEvents.asSharedFlow()
 
@@ -75,6 +81,14 @@ object RearHubRepository {
 
     fun setDevDebugStatus(status: DevDebugStatus) {
         _devDebugStatus.value = status
+    }
+
+    fun setBankActionBusy(busy: Boolean) {
+        _bankActionBusy.value = busy
+    }
+
+    fun setBankActionFeedback(message: String?) {
+        _bankActionFeedback.value = message
     }
 
     fun requestDismissIcon() {

@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.PowerManager
 import android.view.Display
+import android.widget.Toast
 import com.ducmanh.ultra11x.data.AppWakeMode
 import com.ducmanh.ultra11x.data.RearHubConfig
 import com.ducmanh.ultra11x.data.RearHubRepository
@@ -336,16 +337,34 @@ object RearDisplayEngine {
     fun grantOneTapPermissionAsync() {
         if (!initialized) return
         scope.launch {
+            RearHubRepository.setBankActionBusy(true)
+            RearHubRepository.setBankActionFeedback("Đang cấp quyền bật/tắt 1 chạm qua Shizuku...")
             val res = RootManager.grantWriteSecureSettings(appContext)
-            if (res.ok || PermissionNavigator.hasWriteSecureSettings(appContext)) {
-                RearHubRepository.setStatusLog(
-                    "✓ Đã cấp quyền bật/tắt 1 chạm vĩnh viễn! Từ giờ bạn chỉ cần chạm Widget hoặc nút trên màn hình."
-                )
+            val granted = PermissionNavigator.hasWriteSecureSettings(appContext)
+            RearHubRepository.setBankActionBusy(false)
+
+            if (granted || res.ok) {
+                val msg = "✓ Đã cấp quyền bật/tắt 1 chạm vĩnh viễn! Giờ bạn có thể chạm nút/Widget bật tắt trực tiếp."
+                RearHubRepository.setStatusLog(msg)
+                RearHubRepository.setBankActionFeedback(msg)
+                Toast.makeText(
+                    appContext,
+                    "✓ Đã cấp quyền bật/tắt 1 chạm!",
+                    Toast.LENGTH_SHORT
+                ).show()
             } else {
                 val detail = res.output.ifBlank { "exit=${res.exitCode}" }
-                RearHubRepository.setStatusLog(
-                    "Chưa cấp được quyền bật/tắt 1 chạm: $detail"
-                )
+                val hint = if (detail.contains("SecurityException", ignoreCase = true) ||
+                    detail.contains("Permission", ignoreCase = true)
+                ) {
+                    " — Hãy bật 'Gỡ lỗi USB (Cài đặt bảo mật)' trong Tùy chọn NP rồi thử lại."
+                } else {
+                    ""
+                }
+                val msg = "Chưa cấp được quyền bật/tắt 1 chạm: $detail$hint"
+                RearHubRepository.setStatusLog(msg)
+                RearHubRepository.setBankActionFeedback(msg)
+                Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
             }
         }
     }

@@ -13,6 +13,7 @@ import com.ducmanh.ultra11x.BuildConfig
 import com.ducmanh.ultra11x.root.RootResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +46,9 @@ object ShizukuBridge {
     @Volatile
     private var userService: IRearShellService? = null
     @Volatile
-    private var pendingBind: CompletableDeferred<IRearShellService?>? = null
+    private var activeConnection: ServiceConnection? = null
+    @Volatile
+    private var lastBindError: String? = null
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
         refreshState()
@@ -53,8 +56,7 @@ object ShizukuBridge {
 
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
         userService = null
-        pendingBind?.complete(null)
-        pendingBind = null
+        activeConnection = null
         refreshState()
     }
 
@@ -65,25 +67,11 @@ object ShizukuBridge {
             }
         }
 
-    private val userServiceConnection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            val stub = service?.let { IRearShellService.Stub.asInterface(it) }
-            userService = stub
-            pendingBind?.complete(stub)
-            pendingBind = null
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            userService = null
-            pendingBind?.complete(null)
-            pendingBind = null
-        }
-    }
-
     private val userServiceArgs: Shizuku.UserServiceArgs by lazy {
         Shizuku.UserServiceArgs(
             ComponentName(appContext.packageName, RearShellUserService::class.java.name)
         )
+            .tag("ultra11x_rear_shell")
             .daemon(false)
             .processNameSuffix("rear_shell")
             .debuggable(BuildConfig.DEBUG)
@@ -174,7 +162,11 @@ object ShizukuBridge {
         }
 
         val service = ensureServiceBound()
-            ?: return@withContext RootResult(false, -1, "Không kết nối được Shizuku UserService")
+            ?: return@withContext RootResult(
+                false,
+                -1,
+                "Không kết nối được Shizuku UserService (${lastBindError ?: "hết thời gian chờ"})"
+            )
 
         return@withContext try {
             val raw = service.exec(cmd) ?: return@withContext RootResult(false, -1, "Kết quả rỗng")
@@ -185,9 +177,11 @@ object ShizukuBridge {
             RootResult(code == 0, code, output)
         } catch (_: DeadObjectException) {
             userService = null
+            activeConnection = null
             RootResult(false, -1, "Mất kết nối Shizuku UserService")
         } catch (_: RemoteException) {
             userService = null
+            activeConnection = null
             RootResult(false, -1, "Mất kết nối Shizuku UserService")
         } catch (e: Exception) {
             RootResult(false, -1, e.message ?: e.javaClass.simpleName)
@@ -210,17 +204,68 @@ object ShizukuBridge {
                 userService = null
             }
 
-            val deferred = CompletableDeferred<IRearShellService?>()
-            pendingBind = deferred
+            val first = attemptBindOnce()
+            if (first != null) return@withLock first
+
+            if (isReady()) {
+                delay(300L)
+                return@withLock attemptBindOnce()
+            }
+            null
+        }
+    }
+
+    private suspend fun attemptBindOnce(): IRearShellService? {
+        val prev = activeConnection
+        if (prev != null) {
             try {
                 withContext(Dispatchers.Main) {
-                    Shizuku.bindUserService(userServiceArgs, userServiceConnection)
+                    Shizuku.unbindUserService(userServiceArgs, prev, true)
                 }
-                withTimeoutOrNull(4000L) { deferred.await() }
             } catch (_: Exception) {
-                pendingBind = null
-                null
             }
+        }
+        activeConnection = null
+        userService = null
+        lastBindError = null
+
+        val deferred = CompletableDeferred<IRearShellService?>()
+        val conn = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                val stub = service?.let { IRearShellService.Stub.asInterface(it) }
+                if (activeConnection === this) {
+                    userService = stub
+                }
+                deferred.complete(stub)
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                if (activeConnection === this) {
+                    userService = null
+                    activeConnection = null
+                }
+            }
+        }
+        activeConnection = conn
+
+        return try {
+            withContext(Dispatchers.Main) {
+                Shizuku.bindUserService(userServiceArgs, conn)
+            }
+            val bound = withTimeoutOrNull(6000L) { deferred.await() }
+            if (bound == null) {
+                lastBindError = "hết thời gian chờ"
+                if (activeConnection === conn) {
+                    activeConnection = null
+                }
+            }
+            bound
+        } catch (e: Exception) {
+            lastBindError = e.message ?: e.javaClass.simpleName
+            if (activeConnection === conn) {
+                activeConnection = null
+            }
+            null
         }
     }
 
