@@ -469,16 +469,7 @@ object RearDisplayEngine {
         if (!initialized) return@withLock false
         stopRearOverrides()
 
-        // Put Display #2 cleanly to sleep BEFORE turning off debugging/Shizuku so stock notifications & gestures work
-        if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
-            val rear = RearDisplayInspector.findTargetRearDisplay(appContext, null)
-            if (rear != null && rear.displayId > 0) {
-                try {
-                    RootManager.sleepRearDisplayOnly(rear.displayId)
-                } catch (_: Exception) {
-                }
-            }
-        }
+        // Keep Display #2 untouched when entering Bank Mode (overrides already stopped above)
 
         val before = PermissionNavigator.readDevDebugStatus(appContext)
         RearHubRepository.setDevDebugStatus(before)
@@ -940,15 +931,8 @@ object RearDisplayEngine {
             RearHubRepository.showNotice("✓ Đã hiện icon trên màn phụ (${safeDurationSec}s)")
         }
 
-        // Automatically return Display #2 to clean idle sleep after the icon finishes so stock notifications & gestures work
         restoreStockJob?.cancel()
-        val rearId = target.displayId
-        restoreStockJob = scope.launch {
-            delay(safeDurationSec * 1000L + 350L)
-            if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
-                RootManager.sleepRearDisplayOnly(rearId)
-            }
-        }
+        restoreStockJob = null
     }
 
     private suspend fun wakeRearScreen(reason: String) {
@@ -994,6 +978,11 @@ object RearDisplayEngine {
                 centerY = mode.physicalHeight / 2
             )
             delay(250L)
+            state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
+        }
+        if (state != Display.STATE_ON && reason == "Bật thủ công") {
+            RootManager.restoreStockSubscreen(target.displayId)
+            delay(300L)
             state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
         }
 

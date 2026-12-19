@@ -131,7 +131,14 @@ object RootManager {
         if (rearDisplayId <= 0) {
             return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
         }
-        return run("am start -W --display $rearDisplayId -n com.xiaomi.misubscreenui/.SubScreenMainActivity")
+        return run(
+            "settings put system subscreen_switch 0; " +
+                "sleep 0.25; " +
+                "settings put system subscreen_switch 1; " +
+                "sleep 0.25; " +
+                "input -d $rearDisplayId keyevent KEYCODE_WAKEUP; " +
+                "am start -W --display $rearDisplayId -n com.xiaomi.misubscreenui/.SubScreenMainActivity"
+        )
     }
 
     suspend fun wakeRearDisplayOnly(rearDisplayId: Int): RootResult {
@@ -139,13 +146,6 @@ object RootManager {
             return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
         }
         return run("input -d $rearDisplayId keyevent KEYCODE_WAKEUP")
-    }
-
-    suspend fun sleepRearDisplayOnly(rearDisplayId: Int): RootResult {
-        if (rearDisplayId <= 0) {
-            return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
-        }
-        return run("input -d $rearDisplayId keyevent KEYCODE_SLEEP")
     }
 
     suspend fun doubleTapRearDisplayOnly(
@@ -254,7 +254,7 @@ object RootManager {
                 "echo \"[display2_state]\"; " +
                 "dumpsys display | grep -iE 'Display Id=2|mDisplayId=2|mState=|mScreenState=' | head -n 15 || true; " +
                 "echo \"[display2_top]\"; " +
-                "dumpsys activity activities | grep -iE 'Display #2|ResumedActivity|topResumedActivity|misubscreenui|ultra11x|RearAppIcon' | head -n 20 || true; " +
+                "dumpsys activity activities | grep -A 8 'Display #2' | head -n 12 || true; " +
                 "echo \"[subscreen_pkg]\"; " +
                 "dumpsys package com.xiaomi.misubscreenui | grep -iE 'User 0:|enabled=|stopped=|installed=|SubScreenMainActivity|LightNotificationService' | head -n 20 || true; " +
                 "echo \"[app_services]\"; " +
