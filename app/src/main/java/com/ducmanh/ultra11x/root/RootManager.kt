@@ -157,4 +157,12 @@ object RootManager {
                 "--ez is_home $isHome"
         )
     }
+
+    suspend fun disableDevAndAdbForBank(): RootResult {
+        return run(
+            "settings put global adb_wifi_enabled 0; " +
+                "settings put global development_settings_enabled 0; " +
+                "settings put global adb_enabled 0"
+        )
+    }
 }

@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
@@ -62,7 +64,8 @@ fun SettingsScreen(
     onWakeRearNow: () -> Unit,
     onSelectTimeout: (Int) -> Unit,
     onRefresh: () -> Unit,
-    onTestAppIcon: () -> Unit
+    onTestAppIcon: () -> Unit,
+    onActivateBankMode: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -73,9 +76,11 @@ fun SettingsScreen(
     val statusLog by RearHubRepository.statusLog.collectAsState()
     val shizukuState by ShizukuBridge.state.collectAsState()
     val rootReady by RearHubRepository.rootReady.collectAsState()
+    val devStatus by RearHubRepository.devDebugStatus.collectAsState()
 
     var resumeTick by remember { mutableIntStateOf(0) }
     var showAppPicker by remember { mutableStateOf(false) }
+    var showBankAppPicker by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -105,6 +110,18 @@ fun SettingsScreen(
                 showAppPicker = false
             },
             onDismiss = { showAppPicker = false }
+        )
+    }
+
+    if (showBankAppPicker) {
+        AppPickerDialog(
+            title = "Chọn ứng dụng Ngân hàng",
+            initialSelected = config.bankAppPackages,
+            onConfirm = { picked ->
+                RearHubRepository.updateConfig { it.copy(bankAppPackages = picked) }
+                showBankAppPicker = false
+            },
+            onDismiss = { showBankAppPicker = false }
         )
     }
 
@@ -232,7 +249,101 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Show App Icon on Rear Display (First Feature Section)
+        // 2. Bank Mode Card (1-tap shutdown of Dev Options, USB & Wi-Fi Debugging)
+        item {
+            SettingsSection(title = "CHẾ ĐỘ NGÂN HÀNG") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Shield,
+                        contentDescription = null,
+                        tint = if (devStatus.isBankSafe) Color(0xFF16A34A) else Color(0xFFD97706),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (devStatus.isBankSafe) {
+                            "✓ An toàn vào Ngân hàng (cả 3 mục đã tắt)"
+                        } else {
+                            "⚠ Đang bật gỡ lỗi — bấm tắt trước khi mở app Ngân hàng"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (devStatus.isBankSafe) Color(0xFF16A34A) else Color(0xFFB45309)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    DebugFlagChip("Nhà phát triển", devStatus.devOptionsOn, Modifier.weight(1f))
+                    DebugFlagChip("USB", devStatus.usbDebugOn, Modifier.weight(1f))
+                    DebugFlagChip("Wi-Fi", devStatus.wifiDebugOn, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(12.dp))
+                if (!devStatus.isBankSafe) {
+                    Button(
+                        onClick = onActivateBankMode,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF0284C7),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Tắt 3 mục → Vào Ngân hàng")
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { PermissionNavigator.openDeveloperOptions(context) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Mở Tùy chọn nhà phát triển")
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { PermissionNavigator.openDeveloperOptions(context) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Bật lại (TC NP)")
+                        }
+                        OutlinedButton(
+                            onClick = { ShizukuBridge.openOrInstallShizuku(context) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Mở Shizuku")
+                        }
+                    }
+                }
+                SettingsDivider()
+                SettingSwitchRow(
+                    icon = Icons.Outlined.AccountBalance,
+                    title = "Tự tắt khi mở app Ngân hàng",
+                    subtitle = "Loại trừ app ngân hàng khỏi màn phụ và tự tắt 3 mục nếu lỡ quên tắt trước",
+                    checked = config.autoBankModeOnAppLaunch,
+                    onCheckedChange = { enabled ->
+                        RearHubRepository.updateConfig { it.copy(autoBankModeOnAppLaunch = enabled) }
+                    }
+                )
+                SettingNavRow(
+                    icon = Icons.Outlined.Apps,
+                    title = "Chọn ứng dụng Ngân hàng",
+                    value = "${config.bankAppPackages.size} app",
+                    onClick = { showBankAppPicker = true }
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Mẹo: Kéo Trung tâm điều khiển xuống → Sửa → thêm ô \"Chế độ Ngân hàng\" để tắt nhanh 1 chạm từ bất kỳ đâu.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF64748B)
+                )
+            }
+        }
+
+        // 3. Show App Icon on Rear Display
         item {
             SettingsSection(title = "HIỆN ICON ỨNG DỤNG MÀN PHỤ") {
                 SettingSwitchRow(
@@ -397,4 +508,32 @@ private fun formatSystemTimeoutMs(ms: Long): String = when {
     ms >= 2_000_000_000L -> "Luôn sáng"
     ms >= 60_000L && ms % 60_000L == 0L -> "${ms / 60_000L} phút (${ms / 1000L}s)"
     else -> "${ms / 1000L}s"
+}
+
+@Composable
+private fun DebugFlagChip(
+    label: String,
+    isOn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val bgColor = if (isOn) Color(0xFFFEF3C7) else Color(0xFFDCFCE7)
+    val textColor = if (isOn) Color(0xFFB45309) else Color(0xFF15803D)
+    OutlinedCard(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = bgColor),
+        border = BorderStroke(1.dp, if (isOn) Color(0xFFFCD34D) else Color(0xFF86EFAC))
+    ) {
+        Text(
+            text = "$label: ${if (isOn) "BẬT" else "TẮT"}",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+        )
+    }
 }

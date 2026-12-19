@@ -13,6 +13,7 @@ import android.os.Process
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import com.ducmanh.ultra11x.data.DevDebugStatus
 
 object PermissionNavigator {
 
@@ -166,6 +167,42 @@ object PermissionNavigator {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return launchSafely(context, detailsIntent)
+    }
+
+    fun readDevDebugStatus(context: Context): DevDebugStatus {
+        val cr = context.contentResolver
+        val devOn = try {
+            Settings.Global.getInt(cr, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+        } catch (_: Exception) {
+            false
+        }
+        val usbOn = try {
+            Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) == 1
+        } catch (_: Exception) {
+            false
+        }
+        val wifiOn = try {
+            Settings.Global.getInt(cr, "adb_wifi_enabled", 0) == 1
+        } catch (_: Exception) {
+            false
+        }
+        return DevDebugStatus(
+            devOptionsOn = devOn,
+            usbDebugOn = usbOn,
+            wifiDebugOn = wifiOn
+        )
+    }
+
+    fun openDeveloperOptions(context: Context) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!launchSafely(context, intent)) {
+            launchSafely(
+                context,
+                Intent(Settings.ACTION_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            )
+        }
     }
 
     private fun launchSafely(context: Context, intent: Intent): Boolean {

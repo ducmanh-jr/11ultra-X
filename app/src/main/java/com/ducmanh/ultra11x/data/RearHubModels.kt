@@ -14,6 +14,14 @@ data class DetectedDisplayInfo(
     val stateName: String
 )
 
+data class DevDebugStatus(
+    val devOptionsOn: Boolean = false,
+    val usbDebugOn: Boolean = false,
+    val wifiDebugOn: Boolean = false
+) {
+    val isBankSafe: Boolean get() = !devOptionsOn && !usbDebugOn && !wifiDebugOn
+}
+
 data class RearHubConfig(
     val showAppIconOnLaunch: Boolean = true,
     val appIconDurationSec: Int = 5, // 3, 5, 8
@@ -23,6 +31,8 @@ data class RearHubConfig(
     val wakeOnAppLaunch: Boolean = false,
     val appWakeMode: AppWakeMode = AppWakeMode.ANY_APP,
     val appWakePackages: Set<String> = emptySet(),
+    val autoBankModeOnAppLaunch: Boolean = false,
+    val bankAppPackages: Set<String> = emptySet(),
     val manualRestrictedAck: Boolean = false,
     val manualAutostartAck: Boolean = false,
     val manualOtherPermAck: Boolean = false

@@ -21,6 +21,8 @@ class RearHubPrefs(context: Context) {
             wakeOnAppLaunch = prefs.getBoolean(KEY_WAKE_APP, false),
             appWakeMode = AppWakeMode.entries[modeOrdinal],
             appWakePackages = prefs.getStringSet(KEY_APP_WAKE_PKGS, emptySet())?.toSet() ?: emptySet(),
+            autoBankModeOnAppLaunch = prefs.getBoolean(KEY_AUTO_BANK_MODE, false),
+            bankAppPackages = prefs.getStringSet(KEY_BANK_APP_PKGS, emptySet())?.toSet() ?: emptySet(),
             manualRestrictedAck = prefs.getBoolean(KEY_ACK_RESTRICTED, false),
             manualAutostartAck = prefs.getBoolean(KEY_ACK_AUTOSTART, false),
             manualOtherPermAck = prefs.getBoolean(KEY_ACK_OTHER_PERM, false)
@@ -37,6 +39,8 @@ class RearHubPrefs(context: Context) {
             putBoolean(KEY_WAKE_APP, config.wakeOnAppLaunch)
             putInt(KEY_APP_WAKE_MODE, config.appWakeMode.ordinal)
             putStringSet(KEY_APP_WAKE_PKGS, config.appWakePackages)
+            putBoolean(KEY_AUTO_BANK_MODE, config.autoBankModeOnAppLaunch)
+            putStringSet(KEY_BANK_APP_PKGS, config.bankAppPackages)
             putBoolean(KEY_ACK_RESTRICTED, config.manualRestrictedAck)
             putBoolean(KEY_ACK_AUTOSTART, config.manualAutostartAck)
             putBoolean(KEY_ACK_OTHER_PERM, config.manualOtherPermAck)
@@ -52,6 +56,8 @@ class RearHubPrefs(context: Context) {
         const val KEY_WAKE_APP = "wake_on_app_launch"
         const val KEY_APP_WAKE_MODE = "app_wake_mode"
         const val KEY_APP_WAKE_PKGS = "app_wake_pkgs"
+        const val KEY_AUTO_BANK_MODE = "auto_bank_mode_on_launch"
+        const val KEY_BANK_APP_PKGS = "bank_app_pkgs"
         const val KEY_ACK_RESTRICTED = "ack_restricted"
         const val KEY_ACK_AUTOSTART = "ack_autostart"
         const val KEY_ACK_OTHER_PERM = "ack_other_perm"

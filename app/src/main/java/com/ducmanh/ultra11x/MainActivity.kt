@@ -158,6 +158,11 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onTestAppIcon = {
                                     RearDisplayEngine.testAppIconPreview()
+                                },
+                                onActivateBankMode = {
+                                    RearDisplayEngine.activateBankModeAsync {
+                                        PermissionNavigator.openDeveloperOptions(this@MainActivity)
+                                    }
                                 }
                             )
                             else -> PermissionHubScreen(

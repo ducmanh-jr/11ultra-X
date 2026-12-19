@@ -31,6 +31,9 @@ object RearHubRepository {
     private val _statusLog = MutableStateFlow("Sẵn sàng điều khiển màn hình phụ mặc định Xiaomi.")
     val statusLog: StateFlow<String> = _statusLog.asStateFlow()
 
+    private val _devDebugStatus = MutableStateFlow(DevDebugStatus())
+    val devDebugStatus: StateFlow<DevDebugStatus> = _devDebugStatus.asStateFlow()
+
     private val _dismissIconEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val dismissIconEvents: SharedFlow<Unit> = _dismissIconEvents.asSharedFlow()
 
@@ -68,6 +71,10 @@ object RearHubRepository {
 
     fun setStatusLog(message: String) {
         _statusLog.value = message
+    }
+
+    fun setDevDebugStatus(status: DevDebugStatus) {
+        _devDebugStatus.value = status
     }
 
     fun requestDismissIcon() {

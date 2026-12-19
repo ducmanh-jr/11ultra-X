@@ -144,6 +144,7 @@ object RearDisplayEngine {
 
     fun refreshStatus(probeRoot: Boolean = false) {
         if (!initialized) return
+        RearHubRepository.setDevDebugStatus(PermissionNavigator.readDevDebugStatus(appContext))
         val list = RearDisplayInspector.listDisplays(appContext)
         RearHubRepository.setDisplays(list)
         list.forEach { info ->
@@ -230,6 +231,64 @@ object RearDisplayEngine {
                 bypassThrottle = true
             )
         }
+    }
+
+    fun activateBankModeAsync(onFallbackOpenDevOptions: () -> Unit) {
+        if (!initialized) return
+        scope.launch {
+            val ok = activateBankMode("Chế độ Ngân hàng")
+            if (!ok) {
+                onFallbackOpenDevOptions()
+            }
+        }
+    }
+
+    suspend fun activateBankMode(reason: String = "Thủ công"): Boolean {
+        if (!initialized) return false
+        RearHubRepository.requestDismissIcon()
+        keepAwakeJob?.cancel()
+        keepAwakeJob = null
+
+        val before = PermissionNavigator.readDevDebugStatus(appContext)
+        RearHubRepository.setDevDebugStatus(before)
+        if (before.isBankSafe) {
+            RearHubRepository.setStatusLog("✓ Cả 3 mục đã tắt sẵn — An toàn vào Ngân hàng.")
+            return true
+        }
+
+        val hasPrivilege = ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()
+        if (hasPrivilege) {
+            try {
+                RootManager.disableDevAndAdbForBank()
+            } catch (_: Exception) {
+                // Expected when adbd stops and tears down Shizuku mid-call
+            }
+            delay(400L)
+        }
+
+        val after = PermissionNavigator.readDevDebugStatus(appContext)
+        RearHubRepository.setDevDebugStatus(after)
+        val shizukuAfter = ShizukuBridge.refreshState()
+        if (shizukuAfter != ShizukuState.READY) {
+            RearHubRepository.setRootReady(false)
+        }
+
+        if (after.isBankSafe) {
+            RearHubRepository.setStatusLog(
+                "✓ Đã tắt sạch cả 3 mục ($reason) — Sẵn sàng vào Ngân hàng! (Thời gian sáng màn phụ vẫn giữ nguyên)"
+            )
+            return true
+        }
+
+        val remaining = buildList {
+            if (after.devOptionsOn) add("Tùy chọn NP")
+            if (after.usbDebugOn) add("Gỡ lỗi USB")
+            if (after.wifiDebugOn) add("Gỡ lỗi Wi-Fi")
+        }
+        RearHubRepository.setStatusLog(
+            "Chưa tắt hết (${remaining.joinToString(", ")}) — hãy gạt tắt công tắc tổng trong Tùy chọn nhà phát triển."
+        )
+        return false
     }
 
     private suspend fun showRearAppIcon(
@@ -384,8 +443,11 @@ object RearDisplayEngine {
     }
 
     private fun evaluateAppWatcher(cfg: RearHubConfig) {
-        val shouldPoll = (cfg.showAppIconOnLaunch || cfg.wakeOnAppLaunch) &&
-            PermissionNavigator.hasUsageAccess(appContext)
+        val shouldPoll = (
+            cfg.showAppIconOnLaunch ||
+                cfg.wakeOnAppLaunch ||
+                (cfg.autoBankModeOnAppLaunch && cfg.bankAppPackages.isNotEmpty())
+            ) && PermissionNavigator.hasUsageAccess(appContext)
 
         RearHubRepository.setAppWatcherActive(shouldPoll)
 
@@ -442,6 +504,14 @@ object RearDisplayEngine {
         val isHome = latestPkg in resolveHomePackages()
         if (isHome) {
             RearHubRepository.requestDismissIcon()
+            return
+        }
+
+        if (latestPkg in cfg.bankAppPackages) {
+            RearHubRepository.requestDismissIcon()
+            if (cfg.autoBankModeOnAppLaunch && !PermissionNavigator.readDevDebugStatus(appContext).isBankSafe) {
+                activateBankMode("Mở ${resolveAppLabel(latestPkg)}")
+            }
             return
         }
 
