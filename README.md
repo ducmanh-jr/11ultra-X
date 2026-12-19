@@ -1,37 +1,66 @@
 # 11ultra-X
 
-Bộ tiện ích mở rộng dành riêng cho màn hình phụ (`126 × 294`) của **Xiaomi Mi 11 Ultra** (HyperOS / Android 14).  
-Chạy **song song** với màn hình phụ mặc định Xiaomi — chỉ bổ sung các tính năng mặc định **không có**, tự trả màn hình phụ về mặc định khi tắt hoặc hết thời gian chờ.
+Bộ công cụ điều khiển và mở rộng màn hình phụ (`126 × 294`) dành riêng cho **Xiaomi Mi 11 Ultra** (`star` — HyperOS / MIUI, Android 11–14+, **không cần Root** nhờ Shizuku).
 
-[![Tải nhanh APK mới nhất](https://img.shields.io/badge/T%E1%BA%A3i%20nhanh%20APK-11ultra--X%20(M%E1%BB%9Bi%20nh%E1%BA%A5t)-0284C7?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ducmanh-jr/11ultra-X/releases/latest/download/11ultra-X-release.apk)
-[![Xem tất cả Releases](https://img.shields.io/github/v/release/ducmanh-jr/11ultra-X?label=Phiên%20bản&style=for-the-badge&color=0F172A)](https://github.com/ducmanh-jr/11ultra-X/releases)
+**Nguyên tắc cốt lõi:** Chạy **song song** với màn hình phụ mặc định của Xiaomi (`com.xiaomi.misubscreenui`) — giữ nguyên hình nền, đồng hồ, chạm đúp, nghiêng để sáng và mọi thiết lập gốc; chỉ bổ sung những tính năng mặc định chưa có.
 
-> **[Bấm vào đây để tải trực tiếp `11ultra-X-release.apk` bản mới nhất](https://github.com/ducmanh-jr/11ultra-X/releases/latest/download/11ultra-X-release.apk)**
+[![Tải APK mới nhất](https://img.shields.io/badge/T%E1%BA%A3i%20APK-11ultra--X%20(M%E1%BB%9Bi%20nh%E1%BA%A5t)-0D84FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ducmanh-jr/11ultra-X/releases/latest/download/11ultra-X-release.apk)
+[![Phiên bản mới nhất](https://img.shields.io/github/v/release/ducmanh-jr/11ultra-X?label=Phiên%20bản&style=for-the-badge&color=0F172A)](https://github.com/ducmanh-jr/11ultra-X/releases)
 
 ---
 
-## Các tính năng mở rộng (mặc định không có)
-- **Năng lượng & Nhiệt độ (`ENERGY`):** Vòng tròn hiển thị `% Pin`, công suất sạc/xả thực tế (`W`), nhiệt độ máy (`°C`), trạng thái *Sạc nhanh*, cảnh báo quá nhiệt (`40 / 42 / 45°C`) và nhắc rút sạc khi đạt ngưỡng (`80 / 90 / 100%`).
-- **Ví Mã QR mặt lưng (`QR`):** Hiển thị ảnh QR chuyển khoản / Wi-Fi sắc nét không bị cắt viền; tự động mở khi bạn mở app Ngân hàng / Thanh toán đã chọn (`Usage Access`).
-- **Đèn trợ sáng cận cảnh & Flash (`FILL_LIGHT`):** Biến màn hình phụ 1.1" AMOLED thành đèn hắt sáng tối đa (`1.0f`) với 3 tông màu (`Trắng / Ấm / Dịu`) kèm nút bật/tắt Đèn Flash sau.
-- **Cảm biến & Thời gian sáng vượt mức 30s:** Chặn lật úp/ngửa hoặc tự bật khi úp máy, lắc để bật nhanh (tự bỏ qua khi trong túi quần), giữ sáng `60s / 120s / 5 phút / Luôn sáng` + Pixel Shift chống lưu ảnh, Chế độ Ngủ (Bedtime).
-- **Tab `Cấp quyền` + Root 1 chạm:** Cấp quyền nhanh trên máy Root (Magisk / KernelSU) hoặc mở từng trang cài đặt HyperOS; giữ nguyên cài đặt `com.xiaomi.misubscreenui` để dùng song song.
-- **Tự cập nhật OTA:** Tự kiểm tra, tải và cài đặt bản mới từ **GitHub Releases** (`ducmanh-jr/11ultra-X`).
+## Tính năng chính
 
-## Đẩy code & phát hành bản mới (OTA)
-1. Tăng `versionCode` và `versionName` trong `app/build.gradle.kts`.
-2. Build bản Release trên máy local để giữ nguyên chữ ký OTA:
+### 1. Điều khiển màn hình phụ (`Chức năng`)
+- **Sáng ngay:** Đánh thức trực tiếp màn hình phụ (`Display #2`) lên đúng giao diện mặc định Xiaomi.
+- **Thời gian sáng vượt mức 30 giây:** Chỉnh `30s / 60s / 2 phút / 5 phút / Luôn sáng` kèm cơ chế **Giữ sáng đủ thời gian**.
+- **Hiện icon ứng dụng khi mở app:** Hiển thị gọn logo ứng dụng đang mở trên nền đen OLED (`3s / 5s / 8s`), hỗ trợ lọc theo tất cả ứng dụng hoặc danh sách chọn riêng.
+- **Tương tác trực tiếp trên màn phụ:**
+  - **Chạm / chạm đúp** khi đang hiện icon hoặc thông báo để gia hạn thời gian sáng.
+  - **Vuốt lên** để đóng nhanh và quay về màn hình phụ mặc định Xiaomi.
+- **Thông báo màn phụ (`RearNotificationService`):** Tự động hiện icon + tiêu đề/nội dung thông báo mới lên màn phụ trong mọi tình huống (cả khi màn chính đang bật, tắt hoặc khóa), hỗ trợ ẩn nội dung để bảo mật.
+- **Cảm biến mặc định:** Bật/tắt trực tiếp `Chạm đúp để đánh thức` (`subscreen_gesture_wakeup`), `Nghiêng để sáng` (`sub_screen_face_up`), và nút **Khôi phục** màn phụ mặc định.
+- **Quét khóa cảm biến (Chẩn đoán hệ thống):** Thu thập toàn bộ trạng thái app, quyền, cấu hình, `Display #2`, `misubscreenui` và `settings` chỉ với 1 chạm sao chép (chạy được cả khi chưa kết nối Shizuku).
+
+### 2. Shizuku & Chế độ Ngân hàng (`Shizuku`)
+- **Không cần Root:** Kết nối qua **Shizuku** (`moe.shizuku.privileged.api`) hoặc tự động dùng Root nếu có.
+- **Bật/tắt gỡ lỗi 1 chạm (`WRITE_SECURE_SETTINGS`):** Tắt nhanh **Gỡ lỗi USB & Gỡ lỗi Wi-Fi** trước khi mở app Ngân hàng để không bị chặn bảo mật; khi bật lại từ màn hình chính sẽ tự mở thẳng Shizuku nếu có Wi-Fi.
+- **Tự tắt khi mở app Ngân hàng:** Tự động đóng giao diện màn phụ và tắt gỡ lỗi ngay khi bạn mở các app Ngân hàng đã chọn.
+- **2 tiện ích `1×1` ngoài màn hình chính:**
+  - **Nút bật/tắt Ngân hàng (`1×1`):** Chạm 1 lần để tắt USB & Wi-Fi vào Ngân hàng, chạm lại để bật lại.
+  - **Sáng ngay màn phụ (`1×1`):** Chạm 1 lần để bật sáng màn hình phụ ngay từ màn hình chính.
+
+### 3. Quản lý quyền & Tự cập nhật OTA (`Cấp quyền`)
+- Kiểm tra trực quan các quyền hệ thống (`Usage Access`, `Notification Access`, `Pin không hạn chế`, `Cài đặt ứng dụng`, `Cài đặt hạn chế` trên HyperOS).
+- Tự kiểm tra, tải và cài đặt bản cập nhật mới trực tiếp từ **GitHub Releases**.
+
+---
+
+## Yêu cầu & Cài đặt nhanh
+1. Cài đặt `11ultra-X-release.apk` (Android 11 / SDK 30 trở lên, tối ưu cho Xiaomi Mi 11 Ultra).
+2. Cài và khởi chạy **Shizuku** (bằng Gỡ lỗi qua Wi-Fi hoặc cáp USB).
+3. Mở **11ultra-X → Shizuku**, bấm **Cấp** ở mục **Quyền bật/tắt 1 chạm** (chỉ làm 1 lần duy nhất, không mất khi khởi động lại).
+4. *(Tùy chọn)* Thêm 2 tiện ích `1×1` (**Nút Ngân hàng** và **Sáng ngay**) ra màn hình chính ngay trong tab **Shizuku**.
+
+> **Lưu ý khi dùng Ngân hàng ngoài đường (chỉ có 4G/5G):** Android chỉ cho phép khởi động lại *Gỡ lỗi qua Wi-Fi* khi có kết nối Wi-Fi (hoặc Hotspot tạm 5 giây từ máy khác). Nếu chưa tắt gỡ lỗi thì Shizuku vẫn hoạt động bình thường khi dùng 4G/5G hoặc offline.
+
+---
+
+## Phát triển & Phát hành OTA (Local Build)
+1. Cập nhật `versionCode` và `versionName` trong `app/build.gradle.kts`.
+2. Build & kiểm tra lint/release trên máy local (giữ nguyên khóa ký OTA):
    ```powershell
    gradle lintDebug assembleRelease --no-daemon
    ```
-3. Commit & push code lên GitHub:
+3. Kiểm tra chữ ký & căn chỉnh APK:
+   ```powershell
+   apksigner.bat verify --print-certs app\build\outputs\apk\release\11ultra-X-release.apk
+   zipalign.exe -c -v 4 app\build\outputs\apk\release\11ultra-X-release.apk
+   ```
+4. Đẩy code và phát hành lên GitHub Releases:
    ```powershell
    git add -A
-   git commit -m "Release v1.2.0"
+   git commit -m "v2.0.3: release notes"
    git push origin main
+   gh release create v2.0.3 app\build\outputs\apk\release\11ultra-X-release.apk --title "11ultra-X v2.0.3" --notes "Ghi chú phát hành"
    ```
-4. Tạo GitHub Release bằng `gh` CLI:
-   ```powershell
-   gh release create v1.2.0 app\build\outputs\apk\release\11ultra-X-release.apk --target main --title "11ultra-X v1.2.0" --notes "Ghi chú bản phát hành"
-   ```
-5. Khi mở app **11ultra-X** trên điện thoại, ứng dụng sẽ tự phát hiện bản mới và cho phép tải + cài đặt đè ngay.

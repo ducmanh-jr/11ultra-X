@@ -51,17 +51,13 @@ class WakeRearWidgetProvider : AppWidgetProvider() {
                     if (busy) {
                         setInt(R.id.widget_wake_root, "setBackgroundResource", R.drawable.widget_bg_busy)
                         setInt(R.id.widget_wake_badge, "setBackgroundResource", R.drawable.widget_badge_busy)
-                        setTextViewText(R.id.widget_wake_title, "Đang bật...")
+                        setTextViewText(R.id.widget_wake_title, "Đợi...")
                         setTextColor(R.id.widget_wake_title, 0xFF334155.toInt())
-                        setTextViewText(R.id.widget_wake_subtitle, "Đánh thức màn phụ")
-                        setTextColor(R.id.widget_wake_subtitle, 0xFF64748B.toInt())
                     } else {
                         setInt(R.id.widget_wake_root, "setBackgroundResource", R.drawable.widget_bg_debug)
                         setInt(R.id.widget_wake_badge, "setBackgroundResource", R.drawable.widget_badge_debug)
                         setTextViewText(R.id.widget_wake_title, "Sáng ngay")
                         setTextColor(R.id.widget_wake_title, 0xFF0F172A.toInt())
-                        setTextViewText(R.id.widget_wake_subtitle, "Chạm bật màn phụ")
-                        setTextColor(R.id.widget_wake_subtitle, 0xFF0D84FF.toInt())
                     }
                     setOnClickPendingIntent(R.id.widget_wake_root, pendingIntent)
                 }

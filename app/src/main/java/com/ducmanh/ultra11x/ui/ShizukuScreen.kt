@@ -293,7 +293,7 @@ fun ShizukuScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Xem trước tiện ích (2×1)",
+                        text = "Xem trước tiện ích (1×1)",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = HyperOsColors.TextSecondary
@@ -304,24 +304,21 @@ fun ShizukuScreen(
                     ) {
                         WidgetPreviewCard(
                             modifier = Modifier.weight(1f),
-                            title = "Gỡ lỗi BẬT",
-                            subtitle = "Chạm tắt USB & Wi-Fi",
+                            title = "Gỡ lỗi",
                             isSafe = false
                         )
                         WidgetPreviewCard(
                             modifier = Modifier.weight(1f),
                             title = "Ngân hàng",
-                            subtitle = "An toàn • Chạm bật lại",
                             isSafe = true
                         )
+                        WidgetPreviewCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Sáng ngay",
+                            isSafe = false,
+                            isWakeWidget = true
+                        )
                     }
-                    WidgetPreviewCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        title = "Sáng ngay",
-                        subtitle = "Chạm bật màn phụ",
-                        isSafe = false,
-                        isWakeWidget = true
-                    )
                 }
 
                 if (!hasOneTapPerm) {
@@ -716,7 +713,7 @@ fun ShizukuScreen(
         item {
             HyperOsNavRow(
                 title = "Thêm nút ra màn hình chính",
-                value = "Tiện ích 2×1",
+                value = "Tiện ích 1×1",
                 onClick = {
                     widgetPinBlocked = false
                     showWidgetSheet = true
@@ -757,7 +754,6 @@ fun ShizukuScreen(
 private fun WidgetPreviewCard(
     modifier: Modifier = Modifier,
     title: String,
-    subtitle: String,
     isSafe: Boolean,
     isWakeWidget: Boolean = false
 ) {
@@ -766,15 +762,15 @@ private fun WidgetPreviewCard(
     val badgeColor = if (isSafe) Color(0xFFD1FAE5) else Color(0xFFEFF6FF)
     val iconColor = if (isSafe) Color(0xFF15803D) else HyperOsColors.Accent
     val titleColor = if (isSafe) Color(0xFF065F46) else HyperOsColors.TextPrimary
-    val subtitleColor = if (isSafe) Color(0xFF15803D) else HyperOsColors.Accent
 
-    Row(
+    Column(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(22.dp))
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
@@ -794,21 +790,13 @@ private fun WidgetPreviewCard(
                 modifier = Modifier.size(18.dp)
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = titleColor,
-                maxLines = 1
-            )
-            Text(
-                text = subtitle,
-                fontSize = 10.sp,
-                color = subtitleColor,
-                maxLines = 1
-            )
-        }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            text = title,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = titleColor,
+            maxLines = 1
+        )
     }
 }

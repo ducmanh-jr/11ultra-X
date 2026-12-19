@@ -54,10 +54,8 @@ class BankModeWidgetProvider : AppWidgetProvider() {
                         setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_busy)
                         setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_busy)
                         setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_power)
-                        setTextViewText(R.id.widget_title, "Đang xử lý...")
+                        setTextViewText(R.id.widget_title, "Đợi...")
                         setTextColor(R.id.widget_title, 0xFF334155.toInt())
-                        setTextViewText(R.id.widget_subtitle, "Vui lòng đợi")
-                        setTextColor(R.id.widget_subtitle, 0xFF64748B.toInt())
                     } else {
                         val status = PermissionNavigator.readDevDebugStatus(appCtx)
                         if (status.isBankSafe) {
@@ -66,21 +64,12 @@ class BankModeWidgetProvider : AppWidgetProvider() {
                             setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_shield)
                             setTextViewText(R.id.widget_title, "Ngân hàng")
                             setTextColor(R.id.widget_title, 0xFF065F46.toInt())
-                            setTextViewText(R.id.widget_subtitle, "An toàn • Chạm bật lại")
-                            setTextColor(R.id.widget_subtitle, 0xFF15803D.toInt())
                         } else {
-                            val activeLabel = when {
-                                status.usbDebugOn && status.wifiDebugOn -> "Chạm tắt USB & Wi-Fi"
-                                status.usbDebugOn -> "Chạm tắt Gỡ lỗi USB"
-                                else -> "Chạm tắt Gỡ lỗi Wi-Fi"
-                            }
                             setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_debug)
                             setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_debug)
                             setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_power)
-                            setTextViewText(R.id.widget_title, "Gỡ lỗi BẬT")
+                            setTextViewText(R.id.widget_title, "Gỡ lỗi")
                             setTextColor(R.id.widget_title, 0xFF0F172A.toInt())
-                            setTextViewText(R.id.widget_subtitle, activeLabel)
-                            setTextColor(R.id.widget_subtitle, 0xFF0D84FF.toInt())
                         }
                     }
                     setOnClickPendingIntent(R.id.widget_root, pendingIntent)
