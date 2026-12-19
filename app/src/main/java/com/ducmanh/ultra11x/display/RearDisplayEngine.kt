@@ -523,7 +523,12 @@ object RearDisplayEngine {
         scope.launch {
             val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
             if (target != null && target.displayId > 0) {
-                RootManager.switchToStockSubscreenQuick(target.displayId)
+                val mode = target.mode
+                RootManager.doubleTapRearDisplayOnly(
+                    rearDisplayId = target.displayId,
+                    centerX = mode.physicalWidth / 2,
+                    centerY = mode.physicalHeight / 2
+                )
             }
         }
     }
@@ -1094,12 +1099,6 @@ object RearDisplayEngine {
             delay(250L)
             state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
         }
-        if (state != Display.STATE_ON) {
-            RootManager.switchToStockSubscreenQuick(target.displayId)
-            delay(250L)
-            state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
-        }
-
         lastDisplayStates[target.displayId] = state
         RearHubRepository.setDisplays(RearDisplayInspector.listDisplays(appContext))
 
