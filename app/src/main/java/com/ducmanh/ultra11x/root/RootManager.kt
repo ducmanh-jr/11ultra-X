@@ -218,7 +218,11 @@ object RootManager {
             "for ns in system secure global; do " +
                 "echo \"[\$ns]\"; " +
                 "settings list \$ns | grep -iE 'subscreen|sub_screen|rear|flip|tilt|aod_rear|back_screen' || true; " +
-                "done"
+                "done; " +
+                "echo \"[subscreen_components]\"; " +
+                "dumpsys package com.xiaomi.misubscreenui | grep -iE 'Activity|Service|Receiver' | head -n 25 || true; " +
+                "echo \"[display2_top]\"; " +
+                "dumpsys activity activities | grep -iE 'Display #2|ResumedActivity|misubscreenui|RearAppIcon' | head -n 15 || true"
         )
     }
 }

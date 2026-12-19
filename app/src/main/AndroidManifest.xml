@@ -32,10 +32,6 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Ultra11X">
 
-        <meta-data
-            android:name="miui.rear.policy"
-            android:value="1" />
-
         <activity
             android:name=".MainActivity"
             android:exported="true"

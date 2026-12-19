@@ -106,19 +106,7 @@ object RearDisplayEngine {
             if (displayId == Display.DEFAULT_DISPLAY) return
 
             val display = displayManager.getDisplay(displayId) ?: return
-            val prevState = lastDisplayStates[displayId]
-            val newState = display.state
-            lastDisplayStates[displayId] = newState
-
-            val cfg = RearHubRepository.config.value
-            val justTurnedOn = newState == Display.STATE_ON && prevState != Display.STATE_ON
-            if (justTurnedOn &&
-                cfg.keepAwakeEnforced &&
-                (cfg.timeoutSeconds > 30 || cfg.timeoutSeconds == 0) &&
-                keepAwakeJob?.isActive != true
-            ) {
-                startKeepAwakeWindow(displayId, cfg.timeoutSeconds)
-            }
+            lastDisplayStates[displayId] = display.state
         }
     }
 
@@ -808,11 +796,6 @@ object RearDisplayEngine {
         )
         if (bypassThrottle) {
             RearHubRepository.showNotice("✓ Đã hiện icon trên màn phụ (${safeDurationSec}s)")
-        }
-
-        val cfg = RearHubRepository.config.value
-        if (cfg.keepAwakeEnforced && (cfg.timeoutSeconds > 30 || cfg.timeoutSeconds == 0)) {
-            startKeepAwakeWindow(target.displayId, cfg.timeoutSeconds)
         }
     }
 
