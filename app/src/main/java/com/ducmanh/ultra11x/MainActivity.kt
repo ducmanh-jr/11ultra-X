@@ -1,8 +1,12 @@
 package com.ducmanh.ultra11x
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -33,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,10 +59,12 @@ import com.ducmanh.ultra11x.ui.FeaturesScreen
 import com.ducmanh.ultra11x.ui.PermissionHubScreen
 import com.ducmanh.ultra11x.ui.ShizukuScreen
 import com.ducmanh.ultra11x.ui.UpdateDialog
+import com.ducmanh.ultra11x.ui.components.HyperOsActionBanner
 import com.ducmanh.ultra11x.ui.components.HyperOsColors
 import com.ducmanh.ultra11x.updater.GitHubReleaseInfo
 import com.ducmanh.ultra11x.updater.GitHubUpdater
 import com.ducmanh.ultra11x.updater.UpdateCheckResult
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val HyperOsColorScheme = lightColorScheme(
@@ -107,7 +115,16 @@ class MainActivity : ComponentActivity() {
                 var tabIndex by remember { mutableIntStateOf(0) }
                 var availableRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
                 var updateStatusMessage by remember { mutableStateOf<String?>(null) }
+                val actionNotice by RearHubRepository.actionNotice.collectAsState()
                 val scope = rememberCoroutineScope()
+
+                LaunchedEffect(actionNotice?.id) {
+                    val current = actionNotice ?: return@LaunchedEffect
+                    delay(if (current.isError) 9_000L else 3_200L)
+                    if (RearHubRepository.actionNotice.value?.id == current.id) {
+                        RearHubRepository.clearNotice()
+                    }
+                }
 
                 LaunchedEffect(Unit) {
                     val res = GitHubUpdater.checkForUpdate()
@@ -132,7 +149,11 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 ) { innerPadding ->
-                    Box(modifier = Modifier.padding(innerPadding)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
                         when (tabIndex) {
                             0 -> FeaturesScreen(
                                 onWakeRearNow = {
@@ -186,11 +207,32 @@ class MainActivity : ComponentActivity() {
                                             }
                                             is UpdateCheckResult.Error -> {
                                                 updateStatusMessage = "Lỗi kiểm tra: ${res.message}"
+                                                RearHubRepository.showNotice(
+                                                    message = "Lỗi kiểm tra cập nhật: ${res.message}",
+                                                    isError = true,
+                                                    copyText = res.message
+                                                )
                                             }
                                         }
                                     }
                                 },
                                 updateStatusMessage = updateStatusMessage
+                            )
+                        }
+
+                        actionNotice?.let { notice ->
+                            HyperOsActionBanner(
+                                message = notice.message,
+                                isError = notice.isError,
+                                copyText = notice.copyText,
+                                onCopy = {
+                                    val textToCopy = notice.copyText ?: notice.message
+                                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("ultra11x_notice", textToCopy))
+                                    Toast.makeText(this@MainActivity, "Đã sao chép", Toast.LENGTH_SHORT).show()
+                                },
+                                onDismiss = { RearHubRepository.clearNotice() },
+                                modifier = Modifier.align(Alignment.BottomCenter)
                             )
                         }
                     }

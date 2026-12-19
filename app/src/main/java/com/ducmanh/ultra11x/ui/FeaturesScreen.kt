@@ -236,6 +236,7 @@ fun FeaturesScreen(
             selected = config.appIconDurationSec,
             onSelect = { sec ->
                 RearHubRepository.updateConfig { it.copy(appIconDurationSec = sec) }
+                RearHubRepository.showNotice("✓ Thời gian hiện icon: ${sec} giây")
             },
             onDismiss = { showIconDurationSheet = false }
         )
@@ -251,6 +252,9 @@ fun FeaturesScreen(
             selected = config.appWakeMode,
             onSelect = { mode ->
                 RearHubRepository.updateConfig { it.copy(appWakeMode = mode) }
+                RearHubRepository.showNotice(
+                    if (mode == AppWakeMode.ANY_APP) "✓ Phạm vi: Bất kỳ ứng dụng nào" else "✓ Phạm vi: Chỉ app đã chọn"
+                )
             },
             onDismiss = { showWakeScopeSheet = false }
         )
@@ -387,6 +391,7 @@ fun FeaturesScreen(
                         showShizukuGuide = true
                     } else {
                         RearHubRepository.updateConfig { it.copy(keepAwakeEnforced = enabled) }
+                        RearHubRepository.showNotice(if (enabled) "✓ Đã bật Giữ sáng đủ thời gian" else "✓ Đã tắt Giữ sáng đủ thời gian")
                     }
                 }
             )
@@ -403,6 +408,7 @@ fun FeaturesScreen(
                         return@HyperOsToggleRow
                     }
                     RearHubRepository.updateConfig { it.copy(showAppIconOnLaunch = enabled) }
+                    RearHubRepository.showNotice(if (enabled) "✓ Đã bật Hiện icon ứng dụng" else "✓ Đã tắt Hiện icon ứng dụng")
                     if (enabled) {
                         if (!hasUsageAccess) {
                             RearDisplayEngine.ensureUsageAccessQuietly()
@@ -454,6 +460,7 @@ fun FeaturesScreen(
                         return@HyperOsToggleRow
                     }
                     RearHubRepository.updateConfig { it.copy(wakeOnAppLaunch = enabled) }
+                    RearHubRepository.showNotice(if (enabled) "✓ Đã bật Tự sáng khi mở app" else "✓ Đã tắt Tự sáng khi mở app")
                     if (enabled && !hasUsageAccess) {
                         RearDisplayEngine.ensureUsageAccessQuietly()
                         showUsageGuide = true

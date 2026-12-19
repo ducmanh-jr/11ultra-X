@@ -491,6 +491,7 @@ fun ShizukuScreen(
                 dimmed = !config.autoBankModeOnAppLaunch,
                 onCheckedChange = { enabled ->
                     RearHubRepository.updateConfig { it.copy(autoBankModeOnAppLaunch = enabled) }
+                    RearHubRepository.showNotice(if (enabled) "✓ Đã bật Tự tắt khi mở Ngân hàng" else "✓ Đã tắt Tự tắt khi mở Ngân hàng")
                     if (enabled) {
                         RearDisplayEngine.ensureUsageAccessQuietly()
                         if (config.bankAppPackages.isEmpty()) {

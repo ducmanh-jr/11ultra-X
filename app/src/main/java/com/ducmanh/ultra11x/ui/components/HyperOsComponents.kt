@@ -595,3 +595,53 @@ fun HyperOsGuideSheet(
         }
     }
 }
+
+@Composable
+fun HyperOsActionBanner(
+    message: String,
+    isError: Boolean,
+    copyText: String?,
+    onCopy: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bg = if (isError) Color(0xFFFEF2F2) else Color(0xFF1F2937)
+    val fg = if (isError) Color(0xFF991B1B) else Color.White
+    val actionColor = if (isError) Color(0xFFDC2626) else Color(0xFF93C5FD)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .shadow(elevation = 6.dp, shape = RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .clickable { onDismiss() }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = message,
+            fontSize = 12.5.sp,
+            lineHeight = 16.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = fg,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (!copyText.isNullOrBlank()) {
+            Text(
+                text = "Sao chép",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = actionColor,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onCopy() }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+    }
+}

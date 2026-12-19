@@ -231,26 +231,31 @@ object RearDisplayEngine {
             if (shizukuState == ShizukuState.READY) {
                 RearHubRepository.setRootReady(true)
                 if (probeRoot) {
-                    RearHubRepository.setStatusLog("Đã quét lại • Shizuku sẵn sàng (không cần Root).")
+                    val msg = "✓ Đã quét lại • Shizuku sẵn sàng"
+                    RearHubRepository.setStatusLog(msg)
+                    RearHubRepository.showNotice(msg)
                 }
             } else if (probeRoot) {
                 val hasSu = RootManager.isSuBinaryPresent()
                 if (hasSu && RootManager.requestRoot()) {
                     RearHubRepository.setRootReady(true)
-                    RearHubRepository.setStatusLog("Đã quét lại • Root sẵn sàng.")
+                    val msg = "✓ Đã quét lại • Root sẵn sàng"
+                    RearHubRepository.setStatusLog(msg)
+                    RearHubRepository.showNotice(msg)
                 } else {
                     RearHubRepository.setRootReady(false)
                     val msg = when (shizukuState) {
                         ShizukuState.PERMISSION_REQUIRED ->
                             "Đã thấy Shizuku đang chạy — bấm 'Cấp quyền Shizuku' để kích hoạt."
                         ShizukuState.NOT_RUNNING ->
-                            "Đã cài Shizuku nhưng chưa bật — mở app Shizuku bấm Bắt đầu (Gỡ lỗi không dây)."
+                            "Shizuku chưa bật — mở app Shizuku bấm Bắt đầu."
                         ShizukuState.NOT_INSTALLED ->
-                            "Máy chưa Root — cần cài Shizuku (miễn phí, không cần Root) để đổi thời gian sáng & bật màn phụ."
+                            "Chưa cài Shizuku (miễn phí, không cần Root)."
                         ShizukuState.READY ->
-                            "Đã quét lại • Shizuku sẵn sàng (không cần Root)."
+                            "✓ Đã quét lại • Shizuku sẵn sàng"
                     }
                     RearHubRepository.setStatusLog(msg)
+                    RearHubRepository.showNotice(msg, isError = true)
                 }
             }
         }
@@ -269,9 +274,11 @@ object RearDisplayEngine {
                 RearHubRepository.setLastRawError(null)
                 RearHubRepository.updateConfig { it.copy(timeoutSeconds = seconds) }
                 RearHubRepository.setRootReady(true)
+                val okMsg = "✓ Đã đổi thời gian sáng: ${formatTimeoutLabel(seconds)}"
                 RearHubRepository.setStatusLog(
                     "Đã đổi thời gian sáng màn phụ thành ${formatTimeoutLabel(seconds)} (subscreen_display_time=${actual ?: ms} ms)."
                 )
+                RearHubRepository.showNotice(okMsg)
             } else {
                 if (!ShizukuBridge.isReady()) {
                     RearHubRepository.setRootReady(false)
@@ -297,6 +304,7 @@ object RearDisplayEngine {
                 RearHubRepository.setLastRawError(full)
                 val msg = "Chưa đổi được thời gian sáng: $detail"
                 RearHubRepository.setStatusLog(msg)
+                RearHubRepository.showNotice(msg, isError = true, copyText = full)
             }
         }
     }
@@ -331,9 +339,12 @@ object RearDisplayEngine {
                 val out = res.output.trim().ifBlank { "Không tìm thấy khóa nào phù hợp." }
                 RearHubRepository.setSubscreenScanResult(out)
                 RearHubRepository.setStatusLog("Đã quét xong các khóa cài đặt ẩn màn phụ.")
+                RearHubRepository.showNotice("✓ Đã quét xong khóa ẩn màn phụ")
             } else {
                 val detail = res.output.ifBlank { "exit=${res.exitCode}" }
-                RearHubRepository.setSubscreenScanResult("Chưa quét được (cần Shizuku/Root đang chạy): $detail")
+                val errMsg = "Chưa quét được (cần Shizuku/Root): $detail"
+                RearHubRepository.setSubscreenScanResult(errMsg)
+                RearHubRepository.showNotice(errMsg, isError = true, copyText = detail)
             }
         }
     }
@@ -388,6 +399,7 @@ object RearDisplayEngine {
             RearHubRepository.setStatusLog(
                 "✓ Đã tắt Gỡ lỗi USB & Wi-Fi ($reason) — Sẵn sàng vào Ngân hàng! (Giữ nguyên Tùy chọn nhà phát triển & thời gian sáng màn phụ)"
             )
+            RearHubRepository.showNotice("✓ Đã tắt Gỡ lỗi USB & Wi-Fi")
             return@withLock true
         }
 
@@ -395,9 +407,9 @@ object RearDisplayEngine {
             if (after.usbDebugOn) add("Gỡ lỗi USB")
             if (after.wifiDebugOn) add("Gỡ lỗi Wi-Fi")
         }
-        RearHubRepository.setStatusLog(
-            "Chưa tắt hết (${remaining.joinToString(", ")}) — hãy mở Tùy chọn nhà phát triển để tắt."
-        )
+        val errMsg = "Chưa tắt hết (${remaining.joinToString(", ")})"
+        RearHubRepository.setStatusLog("$errMsg — hãy mở Tùy chọn nhà phát triển để tắt.")
+        RearHubRepository.showNotice(errMsg, isError = true, copyText = errMsg)
         if (reason.startsWith("Mở ")) {
             Toast.makeText(
                 appContext,
@@ -454,7 +466,7 @@ object RearDisplayEngine {
             }
             RearHubRepository.setStatusLog(msg)
             RearHubRepository.setBankActionFeedback(null)
-            Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show()
+            RearHubRepository.showNotice(msg)
             return@withLock true
         }
         val errDetail = usbRes.error ?: wifiError
@@ -474,6 +486,7 @@ object RearDisplayEngine {
         }
         RearHubRepository.setStatusLog(missing)
         RearHubRepository.setBankActionFeedback(missing)
+        RearHubRepository.showNotice(missing, isError = true, copyText = errDetail ?: missing)
         return@withLock false
     }
 
@@ -534,8 +547,10 @@ object RearDisplayEngine {
                         }
                     }
                     RearHubRepository.setBankActionFeedback(msg)
+                    RearHubRepository.showNotice(msg, isError = true, copyText = shellErr ?: direct.error ?: msg)
                 } else {
                     RearHubRepository.setBankActionFeedback(null)
+                    RearHubRepository.showNotice(if (enable) "✓ Đã bật Gỡ lỗi USB" else "✓ Đã tắt Gỡ lỗi USB")
                 }
             }
         }
@@ -548,6 +563,7 @@ object RearDisplayEngine {
                 if (enable && !PermissionNavigator.isWifiConnected(appContext)) {
                     val msg = "Cần kết nối mạng Wi-Fi để bật Gỡ lỗi Wi-Fi"
                     RearHubRepository.setBankActionFeedback(msg)
+                    RearHubRepository.showNotice(msg, isError = true)
                     RearHubRepository.emitBankBlock(BankBlockReason.NEED_WIFI)
                     return@withLock
                 }
@@ -595,8 +611,10 @@ object RearDisplayEngine {
                         }
                     }
                     RearHubRepository.setBankActionFeedback(msg)
+                    RearHubRepository.showNotice(msg, isError = true, copyText = shellErr ?: direct.error ?: msg)
                 } else {
                     RearHubRepository.setBankActionFeedback(null)
+                    RearHubRepository.showNotice(if (enable) "✓ Đã bật Gỡ lỗi Wi-Fi" else "✓ Đã tắt Gỡ lỗi Wi-Fi")
                 }
             }
         }
@@ -650,12 +668,11 @@ object RearDisplayEngine {
                 }
                 onDone()
                 if (!verified) {
-                    Toast.makeText(
-                        appContext,
-                        res.output.ifBlank { "Hệ thống chưa xác nhận thay đổi quyền" },
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    val errMsg = res.output.ifBlank { "Hệ thống chưa xác nhận thay đổi quyền" }
+                    RearHubRepository.showNotice(errMsg, isError = true, copyText = errMsg)
                     onNeedManualFallback()
+                } else {
+                    RearHubRepository.showNotice(if (enable) "✓ Đã bật quyền" else "✓ Đã tắt quyền")
                 }
             } else {
                 onNeedManualFallback()
@@ -679,14 +696,10 @@ object RearDisplayEngine {
 
             if (granted) {
                 RearHubRepository.setLastRawError(null)
-                val msg = "✓ Đã cấp quyền bật/tắt 1 chạm vĩnh viễn! Giờ bạn có thể chạm nút/Widget bật tắt trực tiếp."
+                val msg = "✓ Đã cấp quyền bật/tắt 1 chạm!"
                 RearHubRepository.setStatusLog(msg)
                 RearHubRepository.setBankActionFeedback(msg)
-                Toast.makeText(
-                    appContext,
-                    "✓ Đã cấp quyền bật/tắt 1 chạm!",
-                    Toast.LENGTH_SHORT
-                ).show()
+                RearHubRepository.showNotice(msg)
             } else {
                 val detail = res.output.ifBlank {
                     if (res.ok) "Hệ thống chưa xác nhận quyền WRITE_SECURE_SETTINGS" else "exit=${res.exitCode}"
@@ -724,6 +737,7 @@ object RearDisplayEngine {
                 }
                 RearHubRepository.setStatusLog(msg)
                 RearHubRepository.setBankActionFeedback(msg)
+                RearHubRepository.showNotice(msg, isError = true, copyText = full)
             }
         }
     }
@@ -757,9 +771,11 @@ object RearDisplayEngine {
                 RearHubRepository.setRootReady(false)
             }
             val detail = wakeRes.output.ifBlank { "exit=${wakeRes.exitCode}" }
-            RearHubRepository.setStatusLog(
-                "Chưa bật được icon trên ID=${target.displayId} (cần kết nối Shizuku): $detail"
-            )
+            val errMsg = "Chưa bật được icon trên ID=${target.displayId}: $detail"
+            RearHubRepository.setStatusLog(errMsg)
+            if (bypassThrottle) {
+                RearHubRepository.showNotice(errMsg, isError = true, copyText = detail)
+            }
             return
         }
 
@@ -778,7 +794,11 @@ object RearDisplayEngine {
 
         if (!launchRes.ok || launchRes.output.contains("Error:", ignoreCase = true)) {
             val detail = launchRes.output.ifBlank { "exit=${launchRes.exitCode}" }
-            RearHubRepository.setStatusLog("Lỗi mở icon trên ID=${target.displayId}: $detail")
+            val errMsg = "Lỗi mở icon trên ID=${target.displayId}: $detail"
+            RearHubRepository.setStatusLog(errMsg)
+            if (bypassThrottle) {
+                RearHubRepository.showNotice(errMsg, isError = true, copyText = detail)
+            }
             return
         }
 
@@ -786,6 +806,9 @@ object RearDisplayEngine {
         RearHubRepository.setStatusLog(
             "Đã bật icon $label trên ID=${target.displayId} (${safeDurationSec}s)."
         )
+        if (bypassThrottle) {
+            RearHubRepository.showNotice("✓ Đã hiện icon trên màn phụ (${safeDurationSec}s)")
+        }
 
         val cfg = RearHubRepository.config.value
         if (cfg.keepAwakeEnforced && (cfg.timeoutSeconds > 30 || cfg.timeoutSeconds == 0)) {
@@ -801,9 +824,11 @@ object RearDisplayEngine {
 
         val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
         if (target == null || target.displayId == Display.DEFAULT_DISPLAY) {
-            RearHubRepository.setStatusLog(
-                "Không tìm thấy màn hình phụ (displayId ≠ 0) — đã hủy để không ảnh hưởng màn chính."
-            )
+            val msg = "Không tìm thấy màn hình phụ (displayId ≠ 0)"
+            RearHubRepository.setStatusLog(msg)
+            if (reason == "Bật thủ công") {
+                RearHubRepository.showNotice(msg, isError = true)
+            }
             return
         }
 
@@ -814,9 +839,11 @@ object RearDisplayEngine {
                 RearHubRepository.setRootReady(false)
             }
             val detail = res.output.ifBlank { "exit=${res.exitCode}" }
-            RearHubRepository.setStatusLog(
-                "Chưa bật được màn phụ ID=${target.displayId} (cần kết nối Shizuku không cần Root ở tab Cấp quyền): $detail"
-            )
+            val errMsg = "Chưa bật được màn phụ ID=${target.displayId}: $detail"
+            RearHubRepository.setStatusLog(errMsg)
+            if (reason == "Bật thủ công") {
+                RearHubRepository.showNotice(errMsg, isError = true, copyText = detail)
+            }
             return
         }
 
@@ -840,10 +867,16 @@ object RearDisplayEngine {
 
         if (state == Display.STATE_ON) {
             RearHubRepository.setStatusLog("Đã bật sáng màn phụ (ID=${target.displayId}) • $reason")
+            if (reason == "Bật thủ công") {
+                RearHubRepository.showNotice("✓ Đã bật sáng màn phụ (ID=${target.displayId})")
+            }
         } else {
             RearHubRepository.setStatusLog(
                 "Đã gửi lệnh đánh thức tới ID=${target.displayId} ($reason) • Trạng thái: ${RearDisplayInspector.displayStateLabel(state)}"
             )
+            if (reason == "Bật thủ công") {
+                RearHubRepository.showNotice("Đã gửi lệnh đánh thức màn phụ (ID=${target.displayId})")
+            }
         }
 
         val cfg = RearHubRepository.config.value

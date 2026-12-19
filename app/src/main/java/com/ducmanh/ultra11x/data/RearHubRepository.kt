@@ -15,6 +15,13 @@ enum class BankBlockReason {
     NEED_MIUI_SECURITY_SETTING
 }
 
+data class ActionNotice(
+    val id: Long = System.nanoTime(),
+    val message: String,
+    val isError: Boolean = false,
+    val copyText: String? = null
+)
+
 object RearHubRepository {
 
     private var prefs: RearHubPrefs? = null
@@ -51,6 +58,9 @@ object RearHubRepository {
 
     private val _lastRawError = MutableStateFlow<String?>(null)
     val lastRawError: StateFlow<String?> = _lastRawError.asStateFlow()
+
+    private val _actionNotice = MutableStateFlow<ActionNotice?>(null)
+    val actionNotice: StateFlow<ActionNotice?> = _actionNotice.asStateFlow()
 
     private val _subscreenScanBusy = MutableStateFlow(false)
     val subscreenScanBusy: StateFlow<Boolean> = _subscreenScanBusy.asStateFlow()
@@ -118,6 +128,19 @@ object RearHubRepository {
 
     fun setLastRawError(error: String?) {
         _lastRawError.value = error
+    }
+
+    fun showNotice(message: String, isError: Boolean = false, copyText: String? = null) {
+        _actionNotice.value = ActionNotice(
+            id = System.nanoTime(),
+            message = message,
+            isError = isError,
+            copyText = copyText
+        )
+    }
+
+    fun clearNotice() {
+        _actionNotice.value = null
     }
 
     fun setSubscreenScanBusy(busy: Boolean) {
