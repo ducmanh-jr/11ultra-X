@@ -302,6 +302,14 @@ fun SettingsScreen(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
+                } else if (hasOneTapPerm) {
+                    Text(
+                        text = "✓ Đã cấp quyền bật/tắt 1 chạm (hoạt động trực tiếp)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF16A34A)
+                    )
+                    Spacer(Modifier.height(8.dp))
                 }
                 if (bankActionFeedback != null) {
                     Text(

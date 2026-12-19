@@ -340,10 +340,14 @@ object RearDisplayEngine {
             RearHubRepository.setBankActionBusy(true)
             RearHubRepository.setBankActionFeedback("Đang cấp quyền bật/tắt 1 chạm qua Shizuku...")
             val res = RootManager.grantWriteSecureSettings(appContext)
-            val granted = PermissionNavigator.hasWriteSecureSettings(appContext)
+            var granted = PermissionNavigator.hasWriteSecureSettings(appContext)
+            if (!granted && res.ok) {
+                delay(150L)
+                granted = PermissionNavigator.hasWriteSecureSettings(appContext)
+            }
             RearHubRepository.setBankActionBusy(false)
 
-            if (granted || res.ok) {
+            if (granted) {
                 val msg = "✓ Đã cấp quyền bật/tắt 1 chạm vĩnh viễn! Giờ bạn có thể chạm nút/Widget bật tắt trực tiếp."
                 RearHubRepository.setStatusLog(msg)
                 RearHubRepository.setBankActionFeedback(msg)
@@ -353,11 +357,20 @@ object RearDisplayEngine {
                     Toast.LENGTH_SHORT
                 ).show()
             } else {
-                val detail = res.output.ifBlank { "exit=${res.exitCode}" }
-                val hint = if (detail.contains("SecurityException", ignoreCase = true) ||
-                    detail.contains("Permission", ignoreCase = true)
-                ) {
-                    " — Hãy bật 'Gỡ lỗi USB (Cài đặt bảo mật)' trong Tùy chọn NP rồi thử lại."
+                val detail = res.output.ifBlank {
+                    if (res.ok) "Hệ thống chưa xác nhận quyền WRITE_SECURE_SETTINGS" else "exit=${res.exitCode}"
+                }
+                val needsSecuritySetting = (res.ok && !granted) ||
+                    listOf(
+                        "SecurityException",
+                        "Permission",
+                        "denied",
+                        "not allowed",
+                        "GRANT_RUNTIME_PERMISSIONS",
+                        "miui"
+                    ).any { detail.contains(it, ignoreCase = true) }
+                val hint = if (needsSecuritySetting) {
+                    " — Hãy bật 'Gỡ lỗi USB (Cài đặt bảo mật)' trong Tùy chọn nhà phát triển rồi thử lại."
                 } else {
                     ""
                 }

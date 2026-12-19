@@ -13,6 +13,8 @@ import com.ducmanh.ultra11x.BuildConfig
 import com.ducmanh.ultra11x.root.RootResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +24,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuRemoteProcess
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
+import java.util.concurrent.TimeUnit
 
 enum class ShizukuState {
     NOT_INSTALLED,
@@ -49,6 +55,19 @@ object ShizukuBridge {
     private var activeConnection: ServiceConnection? = null
     @Volatile
     private var lastBindError: String? = null
+
+    private val newProcessMethod: Method? by lazy {
+        try {
+            Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java
+            ).apply { isAccessible = true }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
         refreshState()
@@ -161,6 +180,9 @@ object ShizukuBridge {
             return@withContext RootResult(false, -1, "Shizuku chưa sẵn sàng")
         }
 
+        // Primary path: direct Shizuku.newProcess (no UserService app_process spawn/bind timeout on HyperOS)
+        runViaNewProcess(cmd)?.let { return@withContext it }
+
         val service = ensureServiceBound()
             ?: return@withContext RootResult(
                 false,
@@ -185,6 +207,94 @@ object ShizukuBridge {
             RootResult(false, -1, "Mất kết nối Shizuku UserService")
         } catch (e: Exception) {
             RootResult(false, -1, e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private suspend fun runViaNewProcess(cmd: String): RootResult? {
+        val method = newProcessMethod ?: return null
+        val proc = try {
+            method.invoke(
+                null,
+                arrayOf("sh", "-c", "exec 2>&1; $cmd"),
+                null,
+                null
+            ) as? ShizukuRemoteProcess
+        } catch (e: InvocationTargetException) {
+            val cause = e.targetException ?: e
+            return if (cause is DeadObjectException ||
+                cause is RemoteException ||
+                cause is IllegalStateException
+            ) {
+                refreshState()
+                RootResult(
+                    false,
+                    -1,
+                    "Mất kết nối Shizuku (${cause.message ?: cause.javaClass.simpleName})"
+                )
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            return null
+        } ?: return null
+
+        return try {
+            try {
+                proc.outputStream?.close()
+            } catch (_: Exception) {
+            }
+
+            coroutineScope {
+                val stdoutDeferred = async(Dispatchers.IO) {
+                    try {
+                        proc.inputStream.bufferedReader().use { it.readText() }
+                    } catch (_: Exception) {
+                        ""
+                    }
+                }
+                val stderrDeferred = async(Dispatchers.IO) {
+                    try {
+                        proc.errorStream.bufferedReader().use { it.readText() }
+                    } catch (_: Exception) {
+                        ""
+                    }
+                }
+
+                val finished = try {
+                    proc.waitForTimeout(15L, TimeUnit.SECONDS)
+                } catch (_: Exception) {
+                    false
+                }
+                if (!finished) {
+                    try {
+                        proc.destroy()
+                    } catch (_: Exception) {
+                    }
+                    stdoutDeferred.cancel()
+                    stderrDeferred.cancel()
+                    return@coroutineScope RootResult(
+                        false,
+                        -1,
+                        "Hết thời gian chờ lệnh Shizuku (15s)"
+                    )
+                }
+
+                val stdout = stdoutDeferred.await().trim()
+                val stderr = stderrDeferred.await().trim()
+                val combined = listOf(stdout, stderr)
+                    .filter { it.isNotBlank() }
+                    .joinToString("\n")
+                    .trim()
+                val code = proc.exitValue()
+                RootResult(code == 0, code, combined)
+            }
+        } catch (e: Exception) {
+            RootResult(false, -1, e.message ?: e.javaClass.simpleName)
+        } finally {
+            try {
+                proc.destroy()
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -252,7 +362,7 @@ object ShizukuBridge {
             withContext(Dispatchers.Main) {
                 Shizuku.bindUserService(userServiceArgs, conn)
             }
-            val bound = withTimeoutOrNull(6000L) { deferred.await() }
+            val bound = withTimeoutOrNull(3000L) { deferred.await() }
             if (bound == null) {
                 lastBindError = "hết thời gian chờ"
                 if (activeConnection === conn) {
