@@ -1062,6 +1062,9 @@ object RearDisplayEngine {
             return false
         }
 
+        if (reason == "Bật thủ công") {
+            RearHubRepository.requestDismissIcon()
+        }
         lastWakeMs = now
         val res = RootManager.wakeRearDisplayOnly(target.displayId)
         if (!res.ok) {
@@ -1092,8 +1095,8 @@ object RearDisplayEngine {
             state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
         }
         if (state != Display.STATE_ON) {
-            RootManager.restoreStockSubscreen(target.displayId)
-            delay(300L)
+            RootManager.switchToStockSubscreenQuick(target.displayId)
+            delay(250L)
             state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
         }
 
