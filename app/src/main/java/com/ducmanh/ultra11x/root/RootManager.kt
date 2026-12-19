@@ -167,7 +167,9 @@ object RootManager {
         targetPackage: String,
         durationMs: Long,
         sessionId: Long,
-        isHome: Boolean
+        isHome: Boolean,
+        notifTitle: String? = null,
+        notifText: String? = null
     ): RootResult {
         if (rearDisplayId <= 0) {
             return RootResult(false, -1, "Từ chối mở trên displayId=$rearDisplayId (màn chính)")
@@ -177,12 +179,24 @@ object RootManager {
             return RootResult(false, -1, "Tên gói ứng dụng không hợp lệ")
         }
         val safeDuration = durationMs.coerceIn(1000L, 30_000L)
+        fun shellQuote(raw: String): String =
+            "'" + raw.replace("'", "'\\''").take(140) + "'"
+
+        val extraArgs = buildString {
+            if (!notifTitle.isNullOrBlank()) {
+                append(" --es notif_title ").append(shellQuote(notifTitle))
+            }
+            if (!notifText.isNullOrBlank()) {
+                append(" --es notif_text ").append(shellQuote(notifText))
+            }
+        }
         return run(
             "am start -W --display $rearDisplayId -n $appPackage/.display.RearAppIconActivity " +
                 "--es target_pkg $targetPackage " +
                 "--el duration_ms $safeDuration " +
                 "--el session_id $sessionId " +
-                "--ez is_home $isHome"
+                "--ez is_home $isHome" +
+                extraArgs
         )
     }
 
@@ -233,6 +247,11 @@ object RootManager {
         val first = run("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS")
         if (first.ok) return first
         return run("pm grant --user 0 $pkg android.permission.WRITE_SECURE_SETTINGS")
+    }
+
+    suspend fun grantNotificationListener(context: Context): RootResult {
+        val component = "${context.packageName}/com.ducmanh.ultra11x.service.RearNotificationService"
+        return run("cmd notification allow_listener $component")
     }
 
     suspend fun collectShellDiagnostic(): String {

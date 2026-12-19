@@ -23,6 +23,8 @@ class RearHubPrefs(context: Context) {
             appWakePackages = prefs.getStringSet(KEY_APP_WAKE_PKGS, emptySet())?.toSet() ?: emptySet(),
             autoBankModeOnAppLaunch = prefs.getBoolean(KEY_AUTO_BANK_MODE, false),
             bankAppPackages = prefs.getStringSet(KEY_BANK_APP_PKGS, emptySet())?.toSet() ?: emptySet(),
+            showNotificationsOnRear = prefs.getBoolean(KEY_SHOW_NOTIFICATIONS_ON_REAR, false),
+            showNotificationContent = prefs.getBoolean(KEY_SHOW_NOTIFICATION_CONTENT, true),
             manualRestrictedAck = prefs.getBoolean(KEY_ACK_RESTRICTED, false),
             manualAutostartAck = prefs.getBoolean(KEY_ACK_AUTOSTART, false),
             manualOtherPermAck = prefs.getBoolean(KEY_ACK_OTHER_PERM, false)
@@ -41,6 +43,8 @@ class RearHubPrefs(context: Context) {
             putStringSet(KEY_APP_WAKE_PKGS, config.appWakePackages)
             putBoolean(KEY_AUTO_BANK_MODE, config.autoBankModeOnAppLaunch)
             putStringSet(KEY_BANK_APP_PKGS, config.bankAppPackages)
+            putBoolean(KEY_SHOW_NOTIFICATIONS_ON_REAR, config.showNotificationsOnRear)
+            putBoolean(KEY_SHOW_NOTIFICATION_CONTENT, config.showNotificationContent)
             putBoolean(KEY_ACK_RESTRICTED, config.manualRestrictedAck)
             putBoolean(KEY_ACK_AUTOSTART, config.manualAutostartAck)
             putBoolean(KEY_ACK_OTHER_PERM, config.manualOtherPermAck)
@@ -58,6 +62,8 @@ class RearHubPrefs(context: Context) {
         const val KEY_APP_WAKE_PKGS = "app_wake_pkgs"
         const val KEY_AUTO_BANK_MODE = "auto_bank_mode_on_launch"
         const val KEY_BANK_APP_PKGS = "bank_app_pkgs"
+        const val KEY_SHOW_NOTIFICATIONS_ON_REAR = "show_notifications_on_rear"
+        const val KEY_SHOW_NOTIFICATION_CONTENT = "show_notification_content"
         const val KEY_ACK_RESTRICTED = "ack_restricted"
         const val KEY_ACK_AUTOSTART = "ack_autostart"
         const val KEY_ACK_OTHER_PERM = "ack_other_perm"

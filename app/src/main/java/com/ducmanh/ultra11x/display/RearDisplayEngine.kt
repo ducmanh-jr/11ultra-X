@@ -311,6 +311,9 @@ object RearDisplayEngine {
         }
     }
 
+    private var lastNotifPkg: String? = null
+    private var lastNotifMs = 0L
+
     fun testAppIconPreview() {
         if (!initialized) return
         scope.launch {
@@ -319,6 +322,80 @@ object RearDisplayEngine {
                 durationSec = RearHubRepository.config.value.appIconDurationSec,
                 isHome = false,
                 bypassThrottle = true
+            )
+        }
+    }
+
+    fun testRearNotificationPreview() {
+        if (!initialized) return
+        scope.launch {
+            val cfg = RearHubRepository.config.value
+            val title = if (cfg.showNotificationContent) "11ultra-X" else "Thông báo mới"
+            val text = if (cfg.showNotificationContent) {
+                "Thử hiển thị thông báo trên màn hình phụ"
+            } else {
+                null
+            }
+            showRearAppIcon(
+                targetPkg = appContext.packageName,
+                durationSec = cfg.appIconDurationSec,
+                isHome = false,
+                bypassThrottle = true,
+                notifTitle = title,
+                notifText = text
+            )
+        }
+    }
+
+    fun grantNotificationAccessAsync(onNeedManualFallback: () -> Unit) {
+        if (!initialized) return
+        scope.launch {
+            if (PermissionNavigator.hasNotificationAccess(appContext)) {
+                RearHubRepository.showNotice("✓ Đã có quyền đọc thông báo")
+                return@launch
+            }
+            if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
+                RootManager.grantNotificationListener(appContext)
+                delay(180L)
+            }
+            if (PermissionNavigator.hasNotificationAccess(appContext)) {
+                RearHubRepository.showNotice("✓ Đã cấp quyền đọc thông báo")
+            } else {
+                RearHubRepository.showNotice("Hãy bật 11ultra-X trong Quyền truy cập thông báo")
+                onNeedManualFallback()
+            }
+        }
+    }
+
+    fun onNotificationPosted(pkg: String, title: String?, text: String?) {
+        if (!initialized) return
+        val cfg = RearHubRepository.config.value
+        if (!cfg.showNotificationsOnRear) return
+
+        val now = System.currentTimeMillis()
+        if (pkg == lastNotifPkg && now - lastNotifMs < 1500L) return
+        lastNotifPkg = pkg
+        lastNotifMs = now
+
+        val displayTitle = if (cfg.showNotificationContent) {
+            title?.takeIf { it.isNotBlank() } ?: resolveAppLabel(pkg)
+        } else {
+            resolveAppLabel(pkg)
+        }
+        val displayText = if (cfg.showNotificationContent) {
+            text?.takeIf { it.isNotBlank() }
+        } else {
+            "Thông báo mới"
+        }
+
+        scope.launch {
+            showRearAppIcon(
+                targetPkg = pkg,
+                durationSec = cfg.appIconDurationSec,
+                isHome = false,
+                bypassThrottle = true,
+                notifTitle = displayTitle,
+                notifText = displayText
             )
         }
     }
@@ -374,6 +451,7 @@ object RearDisplayEngine {
             appendLine(
                 "write_secure=${PermissionNavigator.hasWriteSecureSettings(appContext)} " +
                     "usage=${PermissionNavigator.hasUsageAccess(appContext)} " +
+                    "notif_access=${PermissionNavigator.hasNotificationAccess(appContext)} " +
                     "overlay=${PermissionNavigator.canDrawOverlays(appContext)} " +
                     "notif=${PermissionNavigator.hasPostNotificationPermission(appContext)} " +
                     "battery=${PermissionNavigator.isIgnoringBatteryOptimizations(appContext)} " +
@@ -390,6 +468,7 @@ object RearDisplayEngine {
             )
             appendLine(
                 "wake_on_app=${cfg.wakeOnAppLaunch} wake_mode=${cfg.appWakeMode} wake_pkgs=${cfg.appWakePackages.size} " +
+                    "show_notif=${cfg.showNotificationsOnRear} notif_content=${cfg.showNotificationContent} " +
                     "auto_bank=${cfg.autoBankModeOnAppLaunch} bank_pkgs=${cfg.bankAppPackages.size}"
             )
             appendLine(
@@ -867,7 +946,9 @@ object RearDisplayEngine {
         targetPkg: String,
         durationSec: Int,
         isHome: Boolean,
-        bypassThrottle: Boolean = false
+        bypassThrottle: Boolean = false,
+        notifTitle: String? = null,
+        notifText: String? = null
     ) {
         val now = System.currentTimeMillis()
         if (!bypassThrottle && targetPkg == lastIconPkg && now - lastIconLaunchMs < 1200L) {
@@ -910,7 +991,9 @@ object RearDisplayEngine {
             targetPackage = targetPkg,
             durationMs = safeDurationSec * 1000L,
             sessionId = now,
-            isHome = isHome
+            isHome = isHome,
+            notifTitle = notifTitle,
+            notifText = notifText
         )
 
         if (!launchRes.ok || launchRes.output.contains("Error:", ignoreCase = true)) {

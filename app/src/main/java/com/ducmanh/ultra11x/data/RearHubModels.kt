@@ -33,6 +33,8 @@ data class RearHubConfig(
     val appWakePackages: Set<String> = emptySet(),
     val autoBankModeOnAppLaunch: Boolean = false,
     val bankAppPackages: Set<String> = emptySet(),
+    val showNotificationsOnRear: Boolean = false,
+    val showNotificationContent: Boolean = true,
     val manualRestrictedAck: Boolean = false,
     val manualAutostartAck: Boolean = false,
     val manualOtherPermAck: Boolean = false

@@ -2,13 +2,19 @@ package com.ducmanh.ultra11x.display
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -30,6 +36,8 @@ class RearAppIconActivity : ComponentActivity() {
         const val EXTRA_DURATION_MS = "duration_ms"
         const val EXTRA_SESSION_ID = "session_id"
         const val EXTRA_IS_HOME = "is_home"
+        const val EXTRA_NOTIF_TITLE = "notif_title"
+        const val EXTRA_NOTIF_TEXT = "notif_text"
     }
 
     private var actualDisplayId: Int = Display.DEFAULT_DISPLAY
@@ -37,7 +45,10 @@ class RearAppIconActivity : ComponentActivity() {
     private var isClosing = false
 
     private lateinit var rootContainer: FrameLayout
+    private lateinit var contentColumn: LinearLayout
     private lateinit var iconView: ImageView
+    private lateinit var titleView: TextView
+    private lateinit var textView: TextView
     private var autoCloseJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,6 +65,10 @@ class RearAppIconActivity : ComponentActivity() {
             return
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         applyImmersiveFullscreen()
         buildContentView()
@@ -130,12 +145,62 @@ class RearAppIconActivity : ComponentActivity() {
         rootContainer = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
         }
+        contentColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(12, 18, 12, 18)
+        }
         iconView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        rootContainer.addView(
+        titleView = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_HORIZONTAL
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            visibility = View.GONE
+        }
+        textView = TextView(this).apply {
+            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            gravity = Gravity.CENTER_HORIZONTAL
+            maxLines = 4
+            ellipsize = TextUtils.TruncateAt.END
+            visibility = View.GONE
+        }
+        contentColumn.addView(
             iconView,
-            FrameLayout.LayoutParams(86, 86, Gravity.CENTER)
+            LinearLayout.LayoutParams(76, 76).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+        )
+        contentColumn.addView(
+            titleView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 14
+            }
+        )
+        contentColumn.addView(
+            textView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 8
+            }
+        )
+        rootContainer.addView(
+            contentColumn,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
         )
         setContentView(rootContainer)
     }
@@ -148,6 +213,25 @@ class RearAppIconActivity : ComponentActivity() {
             ?: packageName
         val durationMs = (intent?.getLongExtra(EXTRA_DURATION_MS, 5000L) ?: 5000L)
             .coerceIn(1000L, 30_000L)
+        val notifTitle = intent?.getStringExtra(EXTRA_NOTIF_TITLE)?.trim().orEmpty()
+        val notifText = intent?.getStringExtra(EXTRA_NOTIF_TEXT)?.trim().orEmpty()
+        val isNotifMode = notifTitle.isNotEmpty() || notifText.isNotEmpty()
+
+        val iconParams = iconView.layoutParams as LinearLayout.LayoutParams
+        val iconSize = if (isNotifMode) 64 else 86
+        iconParams.width = iconSize
+        iconParams.height = iconSize
+        iconView.layoutParams = iconParams
+
+        if (isNotifMode) {
+            titleView.text = notifTitle
+            titleView.visibility = if (notifTitle.isNotEmpty()) View.VISIBLE else View.GONE
+            textView.text = notifText
+            textView.visibility = if (notifText.isNotEmpty()) View.VISIBLE else View.GONE
+        } else {
+            titleView.visibility = View.GONE
+            textView.visibility = View.GONE
+        }
 
         val iconDrawable = try {
             packageManager.getApplicationIcon(targetPkg)
@@ -167,12 +251,12 @@ class RearAppIconActivity : ComponentActivity() {
             targetPkg
         }
 
-        iconView.animate().withEndAction(null).cancel()
-        iconView.alpha = 0f
-        iconView.translationY = 24f
-        iconView.scaleX = 0.88f
-        iconView.scaleY = 0.88f
-        iconView.animate()
+        contentColumn.animate().withEndAction(null).cancel()
+        contentColumn.alpha = 0f
+        contentColumn.translationY = 24f
+        contentColumn.scaleX = 0.88f
+        contentColumn.scaleY = 0.88f
+        contentColumn.animate()
             .withEndAction(null)
             .alpha(1f)
             .translationY(0f)
@@ -195,12 +279,12 @@ class RearAppIconActivity : ComponentActivity() {
         if (isClosing || isFinishing) return
         isClosing = true
         autoCloseJob?.cancel()
-        if (!::iconView.isInitialized) {
+        if (!::contentColumn.isInitialized) {
             closeWithoutTransition()
             return
         }
-        iconView.animate().cancel()
-        iconView.animate()
+        contentColumn.animate().cancel()
+        contentColumn.animate()
             .alpha(0f)
             .translationY(-18f)
             .scaleX(0.88f)

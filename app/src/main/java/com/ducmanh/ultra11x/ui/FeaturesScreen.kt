@@ -506,6 +506,63 @@ fun FeaturesScreen(
         }
 
         item { HyperOsDivider() }
+        item { HyperOsSectionLabel("Thông báo màn phụ") }
+
+        item {
+            HyperOsToggleRow(
+                title = "Hiện thông báo mới",
+                checked = config.showNotificationsOnRear,
+                dimmed = !isPrivileged || !config.showNotificationsOnRear,
+                onCheckedChange = { enabled ->
+                    if (enabled && !isPrivileged) {
+                        showShizukuGuide = true
+                        return@HyperOsToggleRow
+                    }
+                    RearHubRepository.updateConfig { it.copy(showNotificationsOnRear = enabled) }
+                    if (enabled) {
+                        RearDisplayEngine.grantNotificationAccessAsync {
+                            PermissionNavigator.openNotificationAccess(context)
+                        }
+                    } else {
+                        RearHubRepository.showNotice("✓ Đã tắt Thông báo màn phụ")
+                    }
+                }
+            )
+        }
+
+        if (config.showNotificationsOnRear) {
+            item {
+                HyperOsToggleRow(
+                    title = "Hiện nội dung tin nhắn",
+                    checked = config.showNotificationContent,
+                    dimmed = !isPrivileged || !config.showNotificationContent,
+                    onCheckedChange = { enabled ->
+                        RearHubRepository.updateConfig { it.copy(showNotificationContent = enabled) }
+                        RearHubRepository.showNotice(
+                            if (enabled) "✓ Hiện nội dung thông báo" else "✓ Chỉ hiện icon & tên app"
+                        )
+                    }
+                )
+            }
+
+            item {
+                HyperOsActionRow(
+                    title = "Thử thông báo",
+                    actionLabel = "Thử",
+                    primary = false,
+                    dimmed = !isPrivileged,
+                    onAction = {
+                        if (!isPrivileged) {
+                            showShizukuGuide = true
+                        } else {
+                            RearDisplayEngine.testRearNotificationPreview()
+                        }
+                    }
+                )
+            }
+        }
+
+        item { HyperOsDivider() }
         item { HyperOsSectionLabel("Khác") }
 
         item {

@@ -51,6 +51,14 @@ object PermissionNavigator {
         return Settings.canDrawOverlays(context)
     }
 
+    fun hasNotificationAccess(context: Context): Boolean {
+        val enabled = Settings.Secure.getString(
+            context.contentResolver,
+            "enabled_notification_listeners"
+        ) ?: return false
+        return enabled.split(':').any { it.startsWith("${context.packageName}/") }
+    }
+
     fun isIgnoringBatteryOptimizations(context: Context): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         return pm.isIgnoringBatteryOptimizations(context.packageName)
