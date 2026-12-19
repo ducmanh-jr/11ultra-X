@@ -131,7 +131,10 @@ object RootManager {
         if (rearDisplayId <= 0) {
             return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
         }
-        return run("am start -W --display $rearDisplayId -n com.xiaomi.misubscreenui/.SubScreenMainActivity")
+        return run(
+            "am start --activity-no-animation --activity-reorder-to-front -W --display $rearDisplayId " +
+                "-n com.xiaomi.misubscreenui/.SubScreenMainActivity"
+        )
     }
 
     suspend fun restoreStockSubscreen(rearDisplayId: Int): RootResult {

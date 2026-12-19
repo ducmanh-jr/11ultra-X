@@ -1069,7 +1069,7 @@ object RearDisplayEngine {
 
         if (reason == "Bật thủ công") {
             RearHubRepository.requestDismissIcon()
-            delay(120L)
+            delay(240L)
         }
         lastWakeMs = now
         val wakeRes = RootManager.wakeRearDisplayOnly(target.displayId)

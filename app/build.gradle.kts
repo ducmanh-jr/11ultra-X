@@ -11,8 +11,8 @@ android {
         applicationId = "com.ducmanh.ultra11x"
         minSdk = 30
         targetSdk = 34
-        versionCode = 39
-        versionName = "2.0.1"
+        versionCode = 40
+        versionName = "2.0.2"
     }
 
     base {
