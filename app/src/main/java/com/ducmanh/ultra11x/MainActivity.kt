@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
+import com.ducmanh.ultra11x.shizuku.ShizukuBridge
 import com.ducmanh.ultra11x.ui.PermissionHubScreen
 import com.ducmanh.ultra11x.ui.SettingsScreen
 import com.ducmanh.ultra11x.ui.UpdateDialog
@@ -163,6 +164,19 @@ class MainActivity : ComponentActivity() {
                                     RearDisplayEngine.activateBankModeAsync {
                                         PermissionNavigator.openDeveloperOptions(this@MainActivity)
                                     }
+                                },
+                                onEnableDebugBack = {
+                                    RearDisplayEngine.enableDebuggingAsync(
+                                        onSuccessOpenShizuku = {
+                                            ShizukuBridge.openOrInstallShizuku(this@MainActivity)
+                                        },
+                                        onFallbackOpenDevOptions = {
+                                            PermissionNavigator.openDeveloperOptions(this@MainActivity)
+                                        }
+                                    )
+                                },
+                                onGrantOneTapPermission = {
+                                    RearDisplayEngine.grantOneTapPermissionAsync()
                                 }
                             )
                             else -> PermissionHubScreen(

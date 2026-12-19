@@ -80,6 +80,7 @@ object RootManager {
     suspend fun grantAll(context: Context): List<Pair<String, Boolean>> {
         val pkg = context.packageName
         val commands = listOf(
+            "Bật/tắt 1 chạm (WRITE_SECURE_SETTINGS)" to "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS",
             "Truy cập dữ liệu sử dụng" to "appops set $pkg GET_USAGE_STATS allow",
             "Cài ứng dụng (OTA)" to "appops set $pkg REQUEST_INSTALL_PACKAGES allow",
             "Thông báo" to "pm grant $pkg android.permission.POST_NOTIFICATIONS",
@@ -161,8 +162,11 @@ object RootManager {
     suspend fun disableDevAndAdbForBank(): RootResult {
         return run(
             "settings put global adb_wifi_enabled 0; " +
-                "settings put global development_settings_enabled 0; " +
                 "settings put global adb_enabled 0"
         )
+    }
+
+    suspend fun grantWriteSecureSettings(context: Context): RootResult {
+        return run("pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS")
     }
 }

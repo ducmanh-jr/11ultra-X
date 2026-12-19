@@ -13,6 +13,7 @@ import com.ducmanh.ultra11x.data.RearHubConfig
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.root.RootManager
+import com.ducmanh.ultra11x.service.BankModeWidgetProvider
 import com.ducmanh.ultra11x.shizuku.ShizukuBridge
 import com.ducmanh.ultra11x.shizuku.ShizukuState
 import kotlinx.coroutines.CoroutineScope
@@ -145,6 +146,7 @@ object RearDisplayEngine {
     fun refreshStatus(probeRoot: Boolean = false) {
         if (!initialized) return
         RearHubRepository.setDevDebugStatus(PermissionNavigator.readDevDebugStatus(appContext))
+        BankModeWidgetProvider.updateAll(appContext)
         val list = RearDisplayInspector.listDisplays(appContext)
         RearHubRepository.setDisplays(list)
         list.forEach { info ->
@@ -252,22 +254,30 @@ object RearDisplayEngine {
         val before = PermissionNavigator.readDevDebugStatus(appContext)
         RearHubRepository.setDevDebugStatus(before)
         if (before.isBankSafe) {
-            RearHubRepository.setStatusLog("✓ Cả 3 mục đã tắt sẵn — An toàn vào Ngân hàng.")
+            BankModeWidgetProvider.updateAll(appContext)
+            RearHubRepository.setStatusLog("✓ Gỡ lỗi USB & Wi-Fi đã tắt sẵn — An toàn vào Ngân hàng.")
             return true
         }
 
-        val hasPrivilege = ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()
-        if (hasPrivilege) {
-            try {
-                RootManager.disableDevAndAdbForBank()
-            } catch (_: Exception) {
-                // Expected when adbd stops and tears down Shizuku mid-call
+        // Fast direct toggle via WRITE_SECURE_SETTINGS (instant 5ms, no Shizuku required)
+        val directSafe = PermissionNavigator.setUsbWifiDebuggingDirect(appContext, enable = false)
+        if (!directSafe) {
+            val hasPrivilege = ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()
+            if (hasPrivilege) {
+                try {
+                    RootManager.disableDevAndAdbForBank()
+                } catch (_: Exception) {
+                    // Expected when adbd stops and tears down Shizuku mid-call
+                }
+                delay(400L)
             }
-            delay(400L)
+        } else {
+            delay(150L)
         }
 
         val after = PermissionNavigator.readDevDebugStatus(appContext)
         RearHubRepository.setDevDebugStatus(after)
+        BankModeWidgetProvider.updateAll(appContext)
         val shizukuAfter = ShizukuBridge.refreshState()
         if (shizukuAfter != ShizukuState.READY) {
             RearHubRepository.setRootReady(false)
@@ -275,20 +285,69 @@ object RearDisplayEngine {
 
         if (after.isBankSafe) {
             RearHubRepository.setStatusLog(
-                "✓ Đã tắt sạch cả 3 mục ($reason) — Sẵn sàng vào Ngân hàng! (Thời gian sáng màn phụ vẫn giữ nguyên)"
+                "✓ Đã tắt Gỡ lỗi USB & Wi-Fi ($reason) — Sẵn sàng vào Ngân hàng! (Giữ nguyên Tùy chọn nhà phát triển & thời gian sáng màn phụ)"
             )
             return true
         }
 
         val remaining = buildList {
-            if (after.devOptionsOn) add("Tùy chọn NP")
             if (after.usbDebugOn) add("Gỡ lỗi USB")
             if (after.wifiDebugOn) add("Gỡ lỗi Wi-Fi")
         }
         RearHubRepository.setStatusLog(
-            "Chưa tắt hết (${remaining.joinToString(", ")}) — hãy gạt tắt công tắc tổng trong Tùy chọn nhà phát triển."
+            "Chưa tắt hết (${remaining.joinToString(", ")}) — hãy mở Tùy chọn nhà phát triển để tắt."
         )
         return false
+    }
+
+    suspend fun enableDebuggingForUltra(): Boolean {
+        if (!initialized) return false
+        val directOk = PermissionNavigator.setUsbWifiDebuggingDirect(appContext, enable = true)
+        delay(250L)
+        val after = PermissionNavigator.readDevDebugStatus(appContext)
+        RearHubRepository.setDevDebugStatus(after)
+        BankModeWidgetProvider.updateAll(appContext)
+        if (directOk || !after.isBankSafe) {
+            RearHubRepository.setStatusLog(
+                "✓ Đã bật lại Gỡ lỗi USB & Wi-Fi! Mở Shizuku bấm Bắt đầu là dùng được ngay."
+            )
+            return true
+        }
+        RearHubRepository.setStatusLog(
+            "Chưa có quyền bật/tắt 1 chạm (WRITE_SECURE_SETTINGS) — hãy cấp 1 lần qua Shizuku ở tab Cấp quyền."
+        )
+        return false
+    }
+
+    fun enableDebuggingAsync(
+        onSuccessOpenShizuku: () -> Unit,
+        onFallbackOpenDevOptions: () -> Unit
+    ) {
+        if (!initialized) return
+        scope.launch {
+            if (enableDebuggingForUltra()) {
+                onSuccessOpenShizuku()
+            } else {
+                onFallbackOpenDevOptions()
+            }
+        }
+    }
+
+    fun grantOneTapPermissionAsync() {
+        if (!initialized) return
+        scope.launch {
+            val res = RootManager.grantWriteSecureSettings(appContext)
+            if (res.ok || PermissionNavigator.hasWriteSecureSettings(appContext)) {
+                RearHubRepository.setStatusLog(
+                    "✓ Đã cấp quyền bật/tắt 1 chạm vĩnh viễn! Từ giờ bạn chỉ cần chạm Widget hoặc nút trên màn hình."
+                )
+            } else {
+                val detail = res.output.ifBlank { "exit=${res.exitCode}" }
+                RearHubRepository.setStatusLog(
+                    "Chưa cấp được quyền bật/tắt 1 chạm: $detail"
+                )
+            }
+        }
     }
 
     private suspend fun showRearAppIcon(

@@ -193,6 +193,32 @@ object PermissionNavigator {
         )
     }
 
+    fun hasWriteSecureSettings(context: Context): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.WRITE_SECURE_SETTINGS
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun setUsbWifiDebuggingDirect(context: Context, enable: Boolean): Boolean {
+        if (!hasWriteSecureSettings(context)) return false
+        return try {
+            val cr = context.contentResolver
+            val v = if (enable) 1 else 0
+            if (enable) {
+                Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, v)
+                Settings.Global.putInt(cr, "adb_wifi_enabled", v)
+            } else {
+                Settings.Global.putInt(cr, "adb_wifi_enabled", v)
+                Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, v)
+            }
+            val st = readDevDebugStatus(context)
+            if (enable) (st.usbDebugOn || st.wifiDebugOn) else st.isBankSafe
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun openDeveloperOptions(context: Context) {
         val intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

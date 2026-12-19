@@ -11,6 +11,7 @@ import android.widget.Toast
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
+import com.ducmanh.ultra11x.shizuku.ShizukuBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,22 +31,41 @@ class BankModeTileService : TileService() {
         super.onClick()
         RearDisplayEngine.init(applicationContext)
         val status = PermissionNavigator.readDevDebugStatus(this)
-        if (status.isBankSafe) {
-            openDevOptionsAndCollapse()
-            return
-        }
 
         scope.launch {
-            val ok = RearDisplayEngine.activateBankMode("Ô cài đặt nhanh")
-            updateTileState()
-            if (ok) {
-                Toast.makeText(
-                    applicationContext,
-                    "Đã tắt 3 mục — Sẵn sàng vào Ngân hàng",
-                    Toast.LENGTH_SHORT
-                ).show()
+            if (status.isBankSafe) {
+                val ok = RearDisplayEngine.enableDebuggingForUltra()
+                updateTileState()
+                BankModeWidgetProvider.updateAll(applicationContext)
+                if (ok) {
+                    Toast.makeText(
+                        applicationContext,
+                        "✓ Đã bật lại USB & Wi-Fi — bấm Bắt đầu trong Shizuku",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    val shizukuLaunch = packageManager.getLaunchIntentForPackage(ShizukuBridge.SHIZUKU_PACKAGE)
+                        ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                    if (shizukuLaunch != null) {
+                        openIntentAndCollapse(shizukuLaunch)
+                    } else {
+                        openDevOptionsAndCollapse()
+                    }
+                } else {
+                    openDevOptionsAndCollapse()
+                }
             } else {
-                openDevOptionsAndCollapse()
+                val ok = RearDisplayEngine.activateBankMode("Ô cài đặt nhanh")
+                updateTileState()
+                BankModeWidgetProvider.updateAll(applicationContext)
+                if (ok) {
+                    Toast.makeText(
+                        applicationContext,
+                        "Đã tắt Gỡ lỗi USB & Wi-Fi — Sẵn sàng vào Ngân hàng",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    openDevOptionsAndCollapse()
+                }
             }
         }
     }
@@ -62,19 +82,23 @@ class BankModeTileService : TileService() {
         tile.label = "Chế độ Ngân hàng"
         if (status.isBankSafe) {
             tile.state = Tile.STATE_ACTIVE
-            tile.subtitle = "An toàn • Đã tắt"
+            tile.subtitle = "An toàn • Chạm bật lại"
         } else {
             tile.state = Tile.STATE_INACTIVE
-            tile.subtitle = "Chạm tắt 3 mục"
+            tile.subtitle = "Chạm tắt USB & Wi-Fi"
         }
         tile.updateTile()
     }
 
-    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openDevOptionsAndCollapse() {
         val intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        openIntentAndCollapse(intent)
+    }
+
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun openIntentAndCollapse(intent: Intent) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val pi = PendingIntent.getActivity(
                 this,

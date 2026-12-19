@@ -19,7 +19,7 @@ data class DevDebugStatus(
     val usbDebugOn: Boolean = false,
     val wifiDebugOn: Boolean = false
 ) {
-    val isBankSafe: Boolean get() = !devOptionsOn && !usbDebugOn && !wifiDebugOn
+    val isBankSafe: Boolean get() = !usbDebugOn && !wifiDebugOn
 }
 
 data class RearHubConfig(

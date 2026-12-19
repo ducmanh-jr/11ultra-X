@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -65,7 +66,9 @@ fun SettingsScreen(
     onSelectTimeout: (Int) -> Unit,
     onRefresh: () -> Unit,
     onTestAppIcon: () -> Unit,
-    onActivateBankMode: () -> Unit
+    onActivateBankMode: () -> Unit,
+    onEnableDebugBack: () -> Unit,
+    onGrantOneTapPermission: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -95,6 +98,9 @@ fun SettingsScreen(
 
     val hasUsageAccess = remember(resumeTick) {
         PermissionNavigator.hasUsageAccess(context)
+    }
+    val hasOneTapPerm = remember(resumeTick, statusLog) {
+        PermissionNavigator.hasWriteSecureSettings(context)
     }
 
     val rearDisplay = remember(displays) {
@@ -265,7 +271,7 @@ fun SettingsScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = if (devStatus.isBankSafe) {
-                            "✓ An toàn vào Ngân hàng (cả 3 mục đã tắt)"
+                            "✓ An toàn vào Ngân hàng (USB & Wi-Fi đã tắt)"
                         } else {
                             "⚠ Đang bật gỡ lỗi — bấm tắt trước khi mở app Ngân hàng"
                         },
@@ -277,13 +283,21 @@ fun SettingsScreen(
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    DebugFlagChip("Nhà phát triển", devStatus.devOptionsOn, Modifier.weight(1f))
-                    DebugFlagChip("USB", devStatus.usbDebugOn, Modifier.weight(1f))
-                    DebugFlagChip("Wi-Fi", devStatus.wifiDebugOn, Modifier.weight(1f))
+                    DebugFlagChip("Gỡ lỗi USB", devStatus.usbDebugOn, Modifier.weight(1f))
+                    DebugFlagChip("Gỡ lỗi Wi-Fi", devStatus.wifiDebugOn, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
+                if (!hasOneTapPerm && shizukuState == ShizukuState.READY) {
+                    OutlinedButton(
+                        onClick = onGrantOneTapPermission,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Cấp quyền bật/tắt 1 chạm (làm 1 lần duy nhất)")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 if (!devStatus.isBankSafe) {
                     Button(
                         onClick = onActivateBankMode,
@@ -293,7 +307,7 @@ fun SettingsScreen(
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Tắt 3 mục → Vào Ngân hàng")
+                        Text("Tắt USB & Wi-Fi → Vào Ngân hàng")
                     }
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(
@@ -303,12 +317,23 @@ fun SettingsScreen(
                         Text("Mở Tùy chọn nhà phát triển")
                     }
                 } else {
+                    Button(
+                        onClick = onEnableDebugBack,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF0284C7),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Bật lại USB & Wi-Fi (1 chạm)")
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { PermissionNavigator.openDeveloperOptions(context) },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Bật lại (TC NP)")
+                            Text("Tùy chọn NP")
                         }
                         OutlinedButton(
                             onClick = { ShizukuBridge.openOrInstallShizuku(context) },
@@ -322,7 +347,7 @@ fun SettingsScreen(
                 SettingSwitchRow(
                     icon = Icons.Outlined.AccountBalance,
                     title = "Tự tắt khi mở app Ngân hàng",
-                    subtitle = "Loại trừ app ngân hàng khỏi màn phụ và tự tắt 3 mục nếu lỡ quên tắt trước",
+                    subtitle = "Loại trừ app ngân hàng khỏi màn phụ và tự tắt USB & Wi-Fi nếu lỡ quên tắt trước",
                     checked = config.autoBankModeOnAppLaunch,
                     onCheckedChange = { enabled ->
                         RearHubRepository.updateConfig { it.copy(autoBankModeOnAppLaunch = enabled) }
@@ -336,7 +361,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Mẹo: Kéo Trung tâm điều khiển xuống → Sửa → thêm ô \"Chế độ Ngân hàng\" để tắt nhanh 1 chạm từ bất kỳ đâu.",
+                    text = "Mẹo: Thêm tiện ích (Widget) \"Nút bật/tắt Ngân hàng\" ra màn hình chính hoặc thêm ô vào Trung tâm điều khiển để chạm 1 cái bật/tắt ngay!",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF64748B)
                 )
@@ -529,11 +554,12 @@ private fun DebugFlagChip(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = textColor,
+            textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .padding(horizontal = 8.dp, vertical = 7.dp)
         )
     }
 }
