@@ -8,7 +8,9 @@ import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Display
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -50,6 +52,7 @@ class RearAppIconActivity : ComponentActivity() {
     private lateinit var titleView: TextView
     private lateinit var textView: TextView
     private var autoCloseJob: Job? = null
+    private var currentDurationMs: Long = 5000L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -145,6 +148,41 @@ class RearAppIconActivity : ComponentActivity() {
         rootContainer = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
         }
+        val gestureDetector = GestureDetector(
+            this,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: MotionEvent): Boolean = true
+
+                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                    extendDisplayTimeout()
+                    return true
+                }
+
+                override fun onDoubleTap(e: MotionEvent): Boolean {
+                    extendDisplayTimeout()
+                    return true
+                }
+
+                override fun onFling(
+                    e1: MotionEvent?,
+                    e2: MotionEvent,
+                    velocityX: Float,
+                    velocityY: Float
+                ): Boolean {
+                    val startY = e1?.y ?: return false
+                    val diffY = e2.y - startY
+                    if (diffY < -28f && velocityY < -150f) {
+                        dismissToStockSubscreen()
+                        return true
+                    }
+                    return false
+                }
+            }
+        )
+        rootContainer.setOnTouchListener { _, event ->
+            gestureDetector.onTouchEvent(event)
+            true
+        }
         contentColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -213,6 +251,7 @@ class RearAppIconActivity : ComponentActivity() {
             ?: packageName
         val durationMs = (intent?.getLongExtra(EXTRA_DURATION_MS, 5000L) ?: 5000L)
             .coerceIn(1000L, 30_000L)
+        currentDurationMs = durationMs
         val notifTitle = intent?.getStringExtra(EXTRA_NOTIF_TITLE)?.trim().orEmpty()
         val notifText = intent?.getStringExtra(EXTRA_NOTIF_TEXT)?.trim().orEmpty()
         val isNotifMode = notifTitle.isNotEmpty() || notifText.isNotEmpty()
@@ -273,6 +312,35 @@ class RearAppIconActivity : ComponentActivity() {
             delay(durationMs)
             dismissSmoothly()
         }
+    }
+
+    private fun extendDisplayTimeout() {
+        if (isClosing || isFinishing) return
+        autoCloseJob?.cancel()
+        val extraMs = currentDurationMs.coerceAtLeast(8_000L)
+        contentColumn.animate()
+            .scaleX(1.06f)
+            .scaleY(1.06f)
+            .setDuration(110L)
+            .withEndAction {
+                contentColumn.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(140L)
+                    .start()
+            }
+            .start()
+        RearHubRepository.setStatusLog("Đã gia hạn sáng màn phụ thêm ${extraMs / 1000L}s khi chạm.")
+        autoCloseJob = lifecycleScope.launch {
+            delay(extraMs)
+            dismissSmoothly()
+        }
+    }
+
+    private fun dismissToStockSubscreen() {
+        if (isClosing || isFinishing) return
+        RearDisplayEngine.restoreStockSubscreenAsync()
+        dismissSmoothly()
     }
 
     private fun dismissSmoothly() {

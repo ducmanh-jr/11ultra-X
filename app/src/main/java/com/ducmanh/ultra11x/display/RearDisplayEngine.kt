@@ -311,6 +311,11 @@ object RearDisplayEngine {
         }
     }
 
+    suspend fun wakeRearScreenNow() {
+        if (!initialized) return
+        wakeRearScreen("Bật thủ công")
+    }
+
     private var lastNotifPkg: String? = null
     private var lastNotifMs = 0L
 
@@ -1014,6 +1019,19 @@ object RearDisplayEngine {
             RearHubRepository.showNotice("✓ Đã hiện icon trên màn phụ (${safeDurationSec}s)")
         }
 
+        // Guarantee Display #2 actually turns ON instead of staying dark
+        delay(160L)
+        val postState = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
+        if (postState != Display.STATE_ON) {
+            RootManager.wakeRearDisplayOnly(target.displayId)
+            val mode = target.mode
+            RootManager.doubleTapRearDisplayOnly(
+                rearDisplayId = target.displayId,
+                centerX = mode.physicalWidth / 2,
+                centerY = mode.physicalHeight / 2
+            )
+        }
+
         restoreStockJob?.cancel()
         restoreStockJob = null
     }
@@ -1063,7 +1081,7 @@ object RearDisplayEngine {
             delay(250L)
             state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
         }
-        if (state != Display.STATE_ON && reason == "Bật thủ công") {
+        if (state != Display.STATE_ON) {
             RootManager.restoreStockSubscreen(target.displayId)
             delay(300L)
             state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN

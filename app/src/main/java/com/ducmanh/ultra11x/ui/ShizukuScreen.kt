@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -314,6 +315,13 @@ fun ShizukuScreen(
                             isSafe = true
                         )
                     }
+                    WidgetPreviewCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = "Sáng ngay",
+                        subtitle = "Chạm bật màn phụ",
+                        isSafe = false,
+                        isWakeWidget = true
+                    )
                 }
 
                 if (!hasOneTapPerm) {
@@ -363,7 +371,7 @@ fun ShizukuScreen(
                             color = HyperOsColors.TextPrimary
                         )
                         Text(
-                            text = "1. Nhấn giữ vùng trống trên màn hình chính\n2. Chọn Tiện ích → 11ultra-X → Nút bật/tắt Ngân hàng",
+                            text = "1. Nhấn giữ vùng trống trên màn hình chính\n2. Chọn Tiện ích → 11ultra-X → chọn nút muốn thêm",
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
                             color = HyperOsColors.TextSecondary
@@ -371,34 +379,68 @@ fun ShizukuScreen(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(HyperOsColors.Accent)
-                        .clickable {
-                            val pinned = PermissionNavigator.requestPinBankWidget(context)
-                            if (pinned) {
-                                widgetPinBlocked = false
-                                showWidgetSheet = false
-                                Toast.makeText(
-                                    context,
-                                    "✓ Đã gửi yêu cầu thêm nút ra màn hình chính",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } else {
-                                widgetPinBlocked = true
-                            }
-                        },
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "Thêm nút ra màn hình chính",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(HyperOsColors.Accent)
+                            .clickable {
+                                val pinned = PermissionNavigator.requestPinBankWidget(context)
+                                if (pinned) {
+                                    widgetPinBlocked = false
+                                    showWidgetSheet = false
+                                    Toast.makeText(
+                                        context,
+                                        "✓ Đã gửi yêu cầu thêm nút Ngân hàng",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    widgetPinBlocked = true
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Thêm nút Ngân hàng",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Color(0xFFEEF4FF))
+                            .clickable {
+                                val pinned = PermissionNavigator.requestPinWakeRearWidget(context)
+                                if (pinned) {
+                                    widgetPinBlocked = false
+                                    showWidgetSheet = false
+                                    Toast.makeText(
+                                        context,
+                                        "✓ Đã gửi yêu cầu thêm nút Sáng ngay",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    widgetPinBlocked = true
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Thêm Sáng ngay",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HyperOsColors.Accent
+                        )
+                    }
                 }
             }
         }
@@ -716,7 +758,8 @@ private fun WidgetPreviewCard(
     modifier: Modifier = Modifier,
     title: String,
     subtitle: String,
-    isSafe: Boolean
+    isSafe: Boolean,
+    isWakeWidget: Boolean = false
 ) {
     val bgColor = if (isSafe) Color(0xFFECFDF5) else Color.White
     val borderColor = if (isSafe) Color(0xFFA7F3D0) else Color(0xFFDCE7FF)
@@ -741,7 +784,11 @@ private fun WidgetPreviewCard(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (isSafe) Icons.Rounded.VerifiedUser else Icons.Rounded.PowerSettingsNew,
+                imageVector = when {
+                    isSafe -> Icons.Rounded.VerifiedUser
+                    isWakeWidget -> Icons.Rounded.WbSunny
+                    else -> Icons.Rounded.PowerSettingsNew
+                },
                 contentDescription = null,
                 tint = iconColor,
                 modifier = Modifier.size(18.dp)

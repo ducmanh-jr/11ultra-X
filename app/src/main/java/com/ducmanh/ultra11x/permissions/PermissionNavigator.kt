@@ -97,14 +97,17 @@ object PermissionNavigator {
         return launchSafely(context, intent)
     }
 
-    fun requestPinBankWidget(context: Context): Boolean {
+    fun requestPinBankWidget(context: Context): Boolean =
+        requestPinWidget(context, com.ducmanh.ultra11x.service.BankModeWidgetProvider::class.java)
+
+    fun requestPinWakeRearWidget(context: Context): Boolean =
+        requestPinWidget(context, com.ducmanh.ultra11x.service.WakeRearWidgetProvider::class.java)
+
+    private fun requestPinWidget(context: Context, providerClass: Class<*>): Boolean {
         return try {
             val manager = AppWidgetManager.getInstance(context)
             if (!manager.isRequestPinAppWidgetSupported) return false
-            val provider = ComponentName(
-                context,
-                com.ducmanh.ultra11x.service.BankModeWidgetProvider::class.java
-            )
+            val provider = ComponentName(context, providerClass)
             manager.requestPinAppWidget(provider, null, null)
         } catch (_: Exception) {
             false

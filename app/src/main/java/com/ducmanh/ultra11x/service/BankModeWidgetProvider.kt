@@ -14,10 +14,12 @@ import com.ducmanh.ultra11x.R
 import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.shizuku.ShizukuBridge
+import com.ducmanh.ultra11x.shizuku.ShizukuState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
@@ -165,8 +167,23 @@ class BankModeWidgetProvider : AppWidgetProvider() {
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
-                        // enableDebuggingForUltra() already shows the exact Wi-Fi-aware Toast
-                        RearDisplayEngine.enableDebuggingForUltra()
+                        val enabledOk = RearDisplayEngine.enableDebuggingForUltra()
+                        if (enabledOk) {
+                            delay(250L)
+                            if (ShizukuBridge.refreshState() != ShizukuState.READY) {
+                                try {
+                                    val shizukuIntent = appCtx.packageManager
+                                        .getLaunchIntentForPackage(ShizukuBridge.SHIZUKU_PACKAGE)
+                                        ?.apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                    if (shizukuIntent != null) {
+                                        appCtx.startActivity(shizukuIntent)
+                                    }
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
                     }
                 }
             } finally {
