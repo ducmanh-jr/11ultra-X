@@ -5,8 +5,10 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,10 +16,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -86,6 +95,8 @@ fun ShizukuScreen(
     var showBankAppPicker by remember { mutableStateOf(false) }
     var showAdbSheet by remember { mutableStateOf(false) }
     var showTipsSheet by remember { mutableStateOf(false) }
+    var showWidgetSheet by remember { mutableStateOf(false) }
+    var widgetPinBlocked by remember { mutableStateOf(false) }
     var activeBlockGuide by remember { mutableStateOf<BankBlockReason?>(null) }
     var suPresent by remember { mutableStateOf(false) }
 
@@ -239,6 +250,155 @@ fun ShizukuScreen(
                             color = HyperOsColors.TextPrimary
                         )
                     }
+                }
+            }
+        }
+    }
+
+    if (showWidgetSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showWidgetSheet = false },
+            sheetState = sheetState,
+            containerColor = Color.White,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = "Nút bật/tắt ngoài màn hình chính",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = HyperOsColors.TextPrimary
+                )
+                Text(
+                    text = "Chạm 1 lần ngoài màn hình chính để tắt Gỡ lỗi vào Ngân hàng, chạm lại để bật Gỡ lỗi dùng màn phụ.",
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = HyperOsColors.TextSecondary
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(HyperOsColors.SurfaceHint)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Xem trước tiện ích (2×1)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = HyperOsColors.TextSecondary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        WidgetPreviewCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Gỡ lỗi BẬT",
+                            subtitle = "Chạm tắt USB & Wi-Fi",
+                            isSafe = false
+                        )
+                        WidgetPreviewCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Ngân hàng",
+                            subtitle = "An toàn • Chạm bật lại",
+                            isSafe = true
+                        )
+                    }
+                }
+
+                if (!hasOneTapPerm) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFFFFBEB))
+                            .border(1.dp, Color(0xFFFDE68A), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Cần cấp quyền 1 chạm để nút hoạt động nhanh",
+                            fontSize = 12.5.sp,
+                            color = Color(0xFF92400E),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Cấp ngay",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HyperOsColors.Accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onGrantOneTapPermission() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                if (widgetPinBlocked) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(HyperOsColors.SurfaceHint)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Launcher HyperOS đang chặn tự ghim — thêm thủ công:",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HyperOsColors.TextPrimary
+                        )
+                        Text(
+                            text = "1. Nhấn giữ vùng trống trên màn hình chính\n2. Chọn Tiện ích → 11ultra-X → Nút bật/tắt Ngân hàng",
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = HyperOsColors.TextSecondary
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(HyperOsColors.Accent)
+                        .clickable {
+                            val pinned = PermissionNavigator.requestPinBankWidget(context)
+                            if (pinned) {
+                                widgetPinBlocked = false
+                                showWidgetSheet = false
+                                Toast.makeText(
+                                    context,
+                                    "✓ Đã gửi yêu cầu thêm nút ra màn hình chính",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                widgetPinBlocked = true
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Thêm nút ra màn hình chính",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
                 }
             }
         }
@@ -514,14 +674,10 @@ fun ShizukuScreen(
         item {
             HyperOsNavRow(
                 title = "Thêm nút ra màn hình chính",
+                value = "Tiện ích 2×1",
                 onClick = {
-                    if (!PermissionNavigator.requestPinBankWidget(context)) {
-                        Toast.makeText(
-                            context,
-                            "Giữ màn hình chính → Tiện ích → Nút bật/tắt Ngân hàng",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    widgetPinBlocked = false
+                    showWidgetSheet = true
                 }
             )
         }
@@ -552,5 +708,60 @@ fun ShizukuScreen(
         }
 
         item { Spacer(Modifier.height(20.dp)) }
+    }
+}
+
+@Composable
+private fun WidgetPreviewCard(
+    modifier: Modifier = Modifier,
+    title: String,
+    subtitle: String,
+    isSafe: Boolean
+) {
+    val bgColor = if (isSafe) Color(0xFFECFDF5) else Color.White
+    val borderColor = if (isSafe) Color(0xFFA7F3D0) else Color(0xFFDCE7FF)
+    val badgeColor = if (isSafe) Color(0xFFD1FAE5) else Color(0xFFEFF6FF)
+    val iconColor = if (isSafe) Color(0xFF15803D) else HyperOsColors.Accent
+    val titleColor = if (isSafe) Color(0xFF065F46) else HyperOsColors.TextPrimary
+    val subtitleColor = if (isSafe) Color(0xFF15803D) else HyperOsColors.Accent
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(badgeColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (isSafe) Icons.Rounded.VerifiedUser else Icons.Rounded.PowerSettingsNew,
+                contentDescription = null,
+                tint = iconColor,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = titleColor,
+                maxLines = 1
+            )
+            Text(
+                text = subtitle,
+                fontSize = 10.sp,
+                color = subtitleColor,
+                maxLines = 1
+            )
+        }
     }
 }

@@ -6,24 +6,29 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.widget.RemoteViews
 import android.widget.Toast
+import com.ducmanh.ultra11x.MainActivity
 import com.ducmanh.ultra11x.R
 import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
+import com.ducmanh.ultra11x.shizuku.ShizukuBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
 
 class BankModeWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_TOGGLE = "com.ducmanh.ultra11x.ACTION_TOGGLE_BANK_MODE"
+        private val isToggling = AtomicBoolean(false)
 
-        fun updateAll(context: Context) {
+        fun updateAll(context: Context, busy: Boolean = false) {
             try {
                 val appCtx = context.applicationContext
                 val manager = AppWidgetManager.getInstance(appCtx)
@@ -32,7 +37,6 @@ class BankModeWidgetProvider : AppWidgetProvider() {
                 )
                 if (ids.isEmpty()) return
 
-                val status = PermissionNavigator.readDevDebugStatus(appCtx)
                 val toggleIntent = Intent(appCtx, BankModeWidgetProvider::class.java).apply {
                     action = ACTION_TOGGLE
                 }
@@ -44,18 +48,38 @@ class BankModeWidgetProvider : AppWidgetProvider() {
                 )
 
                 val views = RemoteViews(appCtx.packageName, R.layout.widget_bank_mode).apply {
-                    if (status.isBankSafe) {
-                        setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_safe)
-                        setTextViewText(R.id.widget_title, "Ngân hàng ✓")
-                        setTextColor(R.id.widget_title, 0xFF15803D.toInt())
-                        setTextViewText(R.id.widget_subtitle, "Chạm bật lại")
-                        setTextColor(R.id.widget_subtitle, 0xFF166534.toInt())
+                    if (busy) {
+                        setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_busy)
+                        setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_busy)
+                        setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_power)
+                        setTextViewText(R.id.widget_title, "Đang xử lý...")
+                        setTextColor(R.id.widget_title, 0xFF334155.toInt())
+                        setTextViewText(R.id.widget_subtitle, "Vui lòng đợi")
+                        setTextColor(R.id.widget_subtitle, 0xFF64748B.toInt())
                     } else {
-                        setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_debug)
-                        setTextViewText(R.id.widget_title, "USB & Wi-Fi BẬT")
-                        setTextColor(R.id.widget_title, 0xFF0F172A.toInt())
-                        setTextViewText(R.id.widget_subtitle, "Chạm tắt ngay")
-                        setTextColor(R.id.widget_subtitle, 0xFF3482FF.toInt())
+                        val status = PermissionNavigator.readDevDebugStatus(appCtx)
+                        if (status.isBankSafe) {
+                            setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_safe)
+                            setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_safe)
+                            setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_shield)
+                            setTextViewText(R.id.widget_title, "Ngân hàng")
+                            setTextColor(R.id.widget_title, 0xFF065F46.toInt())
+                            setTextViewText(R.id.widget_subtitle, "An toàn • Chạm bật lại")
+                            setTextColor(R.id.widget_subtitle, 0xFF15803D.toInt())
+                        } else {
+                            val activeLabel = when {
+                                status.usbDebugOn && status.wifiDebugOn -> "Chạm tắt USB & Wi-Fi"
+                                status.usbDebugOn -> "Chạm tắt Gỡ lỗi USB"
+                                else -> "Chạm tắt Gỡ lỗi Wi-Fi"
+                            }
+                            setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_debug)
+                            setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_debug)
+                            setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_power)
+                            setTextViewText(R.id.widget_title, "Gỡ lỗi BẬT")
+                            setTextColor(R.id.widget_title, 0xFF0F172A.toInt())
+                            setTextViewText(R.id.widget_subtitle, activeLabel)
+                            setTextColor(R.id.widget_subtitle, 0xFF0D84FF.toInt())
+                        }
                     }
                     setOnClickPendingIntent(R.id.widget_root, pendingIntent)
                 }
@@ -66,6 +90,21 @@ class BankModeWidgetProvider : AppWidgetProvider() {
             } catch (_: Exception) {
             }
         }
+    }
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        updateAll(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle?
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updateAll(context)
     }
 
     override fun onUpdate(
@@ -79,10 +118,37 @@ class BankModeWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            updateAll(context)
+            return
+        }
         if (intent.action != ACTION_TOGGLE) return
+        if (!isToggling.compareAndSet(false, true)) return
 
-        val pendingResult = goAsync()
         val appCtx = context.applicationContext
+        val hasDirect = PermissionNavigator.hasWriteSecureSettings(appCtx)
+        val hasShell = ShizukuBridge.isReady()
+        if (!hasDirect && !hasShell) {
+            isToggling.set(false)
+            Toast.makeText(
+                appCtx,
+                "Cần cấp Quyền bật/tắt 1 chạm trong 11ultra-X",
+                Toast.LENGTH_LONG
+            ).show()
+            try {
+                appCtx.startActivity(
+                    Intent(appCtx, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    }
+                )
+            } catch (_: Exception) {
+            }
+            updateAll(appCtx)
+            return
+        }
+
+        updateAll(appCtx, busy = true)
+        val pendingResult = goAsync()
         RearDisplayEngine.init(appCtx)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         scope.launch {
@@ -94,16 +160,18 @@ class BankModeWidgetProvider : AppWidgetProvider() {
                         val ok = RearDisplayEngine.activateBankMode("Nút màn hình")
                         Toast.makeText(
                             appCtx,
-                            if (ok) "✓ Đã tắt USB & Wi-Fi" else "Chưa tắt được — mở 11ultra-X kiểm tra quyền 1 chạm",
+                            if (ok) "✓ Đã tắt USB & Wi-Fi — An toàn vào Ngân hàng"
+                            else "Chưa tắt được — mở 11ultra-X kiểm tra quyền 1 chạm",
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
                         // enableDebuggingForUltra() already shows the exact Wi-Fi-aware Toast
                         RearDisplayEngine.enableDebuggingForUltra()
                     }
-                    updateAll(appCtx)
                 }
             } finally {
+                isToggling.set(false)
+                updateAll(appCtx, busy = false)
                 pendingResult.finish()
                 scope.cancel()
             }

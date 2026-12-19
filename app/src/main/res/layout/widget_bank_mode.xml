@@ -6,33 +6,57 @@
     android:background="@drawable/widget_bg_debug"
     android:clickable="true"
     android:focusable="true"
-    android:gravity="center"
-    android:orientation="vertical"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
     android:paddingLeft="12dp"
-    android:paddingTop="8dp"
+    android:paddingTop="10dp"
     android:paddingRight="12dp"
-    android:paddingBottom="8dp">
+    android:paddingBottom="10dp">
 
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="USB &amp; Wi-Fi BẬT"
-        android:textColor="#0F172A"
-        android:textSize="13sp"
-        android:textStyle="bold" />
+    <FrameLayout
+        android:id="@+id/widget_badge"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/widget_badge_debug">
 
-    <TextView
-        android:id="@+id/widget_subtitle"
-        android:layout_width="wrap_content"
+        <ImageView
+            android:id="@+id/widget_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_widget_power" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="Chạm tắt ngay"
-        android:textColor="#0284C7"
-        android:textSize="11sp" />
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="Gỡ lỗi BẬT"
+            android:textColor="#0F172A"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_subtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Chạm tắt USB &amp; Wi-Fi"
+            android:textColor="#0D84FF"
+            android:textSize="11sp" />
+    </LinearLayout>
 
 </LinearLayout>
