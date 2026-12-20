@@ -565,9 +565,21 @@ object RearDisplayEngine {
             RearHubRepository.showNotice("Không tìm thấy màn hình phụ (displayId ≠ 0)", isError = true)
             return false
         }
-        RearHubRepository.requestDismissIcon()
-        delay(240L)
-        val res = RootManager.restoreStockSubscreen(target.displayId)
+        if (RearAppIconActivity.isShowingOnRear) {
+            RearHubRepository.requestDismissIcon()
+            delay(240L)
+        }
+        // Clean, zero-blink path first: wake + SUB_SCREEN_TIME_ON + no-animation reorder-to-front
+        val wakeRes = RootManager.wakeRearDisplayOnly(target.displayId)
+        RootManager.triggerXiaomiSubscreenTimeOn()
+        delay(100L)
+        var res = RootManager.switchToStockSubscreenQuick(target.displayId)
+        delay(180L)
+        val state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
+        // Only reset subscreen_switch (0 -> 1) if Display #2 is genuinely stuck OFF
+        if (state != Display.STATE_ON || !wakeRes.ok) {
+            res = RootManager.restoreStockSubscreen(target.displayId)
+        }
         if (res.ok) {
             RearHubRepository.setStatusLog("✓ Đã khôi phục màn hình phụ mặc định (ID=${target.displayId}).")
             RearHubRepository.showNotice("✓ Đã khôi phục màn hình phụ mặc định")

@@ -154,7 +154,8 @@ object RootManager {
                 "settings put system subscreen_switch 1; " +
                 "sleep 0.25; " +
                 "input -d $rearDisplayId keyevent KEYCODE_WAKEUP; " +
-                "am start -W --display $rearDisplayId -n com.xiaomi.misubscreenui/.SubScreenMainActivity"
+                "am start --activity-no-animation --activity-reorder-to-front -W --display $rearDisplayId " +
+                "-n com.xiaomi.misubscreenui/.SubScreenMainActivity"
         )
     }
 
