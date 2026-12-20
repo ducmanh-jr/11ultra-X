@@ -550,13 +550,10 @@ object RearDisplayEngine {
     fun onRearIconClosed(rearDisplayId: Int, returnToStock: Boolean) {
         if (!initialized || rearDisplayId <= 0) return
         if (!RearHubRepository.config.value.masterEnabled) return
+        if (!returnToStock) return
         scope.launch {
             if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
-                if (returnToStock) {
-                    RootManager.switchToStockSubscreenQuick(rearDisplayId)
-                } else {
-                    RootManager.triggerXiaomiSubscreenTimeOff()
-                }
+                RootManager.switchToStockSubscreenQuick(rearDisplayId)
             }
         }
     }
@@ -608,11 +605,11 @@ object RearDisplayEngine {
         stopRearOverrides()
         delay(250L)
 
-        // Ensure stock Xiaomi subscreen sensors & notifications re-arm cleanly BEFORE turning off debugging
+        // Ensure stock Xiaomi subscreen schedule & switch stay ON BEFORE turning off debugging
         if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
             try {
                 RootManager.setStockSubscreenBool("subscreen_switch", true)
-                RootManager.triggerXiaomiSubscreenTimeOff()
+                RootManager.triggerXiaomiSubscreenTimeOn()
             } catch (_: Exception) {
             }
         }
