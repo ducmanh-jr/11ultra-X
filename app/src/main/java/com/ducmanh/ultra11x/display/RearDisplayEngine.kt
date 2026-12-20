@@ -568,7 +568,13 @@ object RearDisplayEngine {
         if (!initialized) return@withLock false
         stopRearOverrides()
 
-        // Keep Display #2 untouched when entering Bank Mode (overrides already stopped above)
+        // Tell Xiaomi's LightDeviceStatusReceiver the rear screen is idle so double-tap & tilt re-arm
+        if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
+            try {
+                RootManager.triggerXiaomiSubscreenTimeOff()
+            } catch (_: Exception) {
+            }
+        }
 
         val before = PermissionNavigator.readDevDebugStatus(appContext)
         RearHubRepository.setDevDebugStatus(before)
@@ -1048,7 +1054,12 @@ object RearDisplayEngine {
         }
 
         restoreStockJob?.cancel()
-        restoreStockJob = null
+        restoreStockJob = scope.launch {
+            delay(safeDurationSec * 1000L + 350L)
+            if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
+                RootManager.triggerXiaomiSubscreenTimeOff()
+            }
+        }
     }
 
     private suspend fun wakeRearScreen(reason: String): Boolean {

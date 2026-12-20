@@ -134,6 +134,13 @@ object RootManager {
         )
     }
 
+    suspend fun triggerXiaomiSubscreenTimeOff(): RootResult {
+        return run(
+            "am broadcast -a subscreen.action.intent.SUB_SCREEN_TIME_OFF " +
+                "-n com.xiaomi.misubscreenui/.receiver.LightDeviceStatusReceiver"
+        )
+    }
+
     suspend fun switchToStockSubscreenQuick(rearDisplayId: Int): RootResult {
         if (rearDisplayId <= 0) {
             return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
