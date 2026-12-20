@@ -22,6 +22,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.ducmanh.ultra11x.R
 import com.ducmanh.ultra11x.data.RearHubRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -248,20 +249,20 @@ class RearAppIconActivity : ComponentActivity() {
                 Gravity.CENTER
             )
         )
-        val swipeHint = TextView(this).apply {
-            text = "˄"
-            setTextColor(Color.parseColor("#88FFFFFF"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 6)
+        val swipeHint = ImageView(this).apply {
+            setImageResource(R.drawable.ic_rear_swipe_up)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = null
         }
         rootContainer.addView(
             swipeHint,
             FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
+                36,
+                18,
                 Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            )
+            ).apply {
+                bottomMargin = 10
+            }
         )
         setContentView(rootContainer)
     }
