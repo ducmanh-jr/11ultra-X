@@ -1072,31 +1072,27 @@ object RearDisplayEngine {
             delay(240L)
         }
         lastWakeMs = now
-        val bcastRes = RootManager.triggerXiaomiSubscreenTimeOn()
-        RearHubRepository.setRootReady(bcastRes.ok || ShizukuBridge.isReady())
-        delay(260L)
+        val wakeRes = RootManager.wakeRearDisplayOnly(target.displayId)
+        if (!wakeRes.ok) {
+            if (!ShizukuBridge.isReady()) {
+                RearHubRepository.setRootReady(false)
+            }
+            val detail = wakeRes.output.ifBlank { "exit=${wakeRes.exitCode}" }
+            val errMsg = "Chưa bật được màn phụ ID=${target.displayId}: $detail"
+            RearHubRepository.setStatusLog(errMsg)
+            if (reason == "Bật thủ công") {
+                RearHubRepository.showNotice(errMsg, isError = true, copyText = detail)
+            }
+            return false
+        }
+
+        RearHubRepository.setRootReady(true)
+        RootManager.triggerXiaomiSubscreenTimeOn()
+        delay(120L)
+        RootManager.switchToStockSubscreenQuick(target.displayId)
+        delay(220L)
 
         var state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
-        if (state != Display.STATE_ON) {
-            val wakeRes = RootManager.wakeRearDisplayOnly(target.displayId)
-            if (!wakeRes.ok) {
-                if (!ShizukuBridge.isReady()) {
-                    RearHubRepository.setRootReady(false)
-                }
-                val detail = wakeRes.output.ifBlank { "exit=${wakeRes.exitCode}" }
-                val errMsg = "Chưa bật được màn phụ ID=${target.displayId}: $detail"
-                RearHubRepository.setStatusLog(errMsg)
-                if (reason == "Bật thủ công") {
-                    RearHubRepository.showNotice(errMsg, isError = true, copyText = detail)
-                }
-                return false
-            }
-            RearHubRepository.setRootReady(true)
-            delay(150L)
-            RootManager.switchToStockSubscreenQuick(target.displayId)
-            delay(220L)
-            state = displayManager.getDisplay(target.displayId)?.state ?: Display.STATE_UNKNOWN
-        }
         if (state != Display.STATE_ON) {
             val mode = target.mode
             RootManager.doubleTapRearDisplayOnly(
