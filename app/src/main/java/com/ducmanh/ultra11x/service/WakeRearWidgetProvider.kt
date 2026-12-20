@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
@@ -48,17 +49,10 @@ class WakeRearWidgetProvider : AppWidgetProvider() {
                 )
 
                 val views = RemoteViews(appCtx.packageName, R.layout.widget_wake_rear).apply {
-                    if (busy) {
-                        setInt(R.id.widget_wake_root, "setBackgroundResource", R.drawable.widget_bg_busy)
-                        setInt(R.id.widget_wake_badge, "setBackgroundResource", R.drawable.widget_badge_busy)
-                        setTextViewText(R.id.widget_wake_title, "Đợi...")
-                        setTextColor(R.id.widget_wake_title, 0xFF334155.toInt())
-                    } else {
-                        setInt(R.id.widget_wake_root, "setBackgroundResource", R.drawable.widget_bg_debug)
-                        setInt(R.id.widget_wake_badge, "setBackgroundResource", R.drawable.widget_badge_debug)
-                        setTextViewText(R.id.widget_wake_title, "Sáng ngay")
-                        setTextColor(R.id.widget_wake_title, 0xFF0F172A.toInt())
-                    }
+                    setImageViewResource(
+                        R.id.widget_wake_icon,
+                        if (busy) R.drawable.ic_widget_sun else R.drawable.ic_widget_moon
+                    )
                     setOnClickPendingIntent(R.id.widget_wake_root, pendingIntent)
                 }
 
@@ -134,6 +128,7 @@ class WakeRearWidgetProvider : AppWidgetProvider() {
                         if (woke) "✓ Đã bật sáng màn phụ" else "Đã gửi lệnh đánh thức màn phụ",
                         Toast.LENGTH_SHORT
                     ).show()
+                    delay(1200L)
                 }
             } finally {
                 isWaking.set(false)

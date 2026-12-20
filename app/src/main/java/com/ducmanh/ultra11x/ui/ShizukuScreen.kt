@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,8 +44,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.ducmanh.ultra11x.R
 import com.ducmanh.ultra11x.data.BankBlockReason
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.display.RearDisplayEngine
@@ -288,35 +292,39 @@ fun ShizukuScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(HyperOsColors.SurfaceHint)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF0F172A), Color(0xFF1E3A8A))
+                            )
+                        )
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Xem trước tiện ích (1×1)",
+                        text = "Xem trước tiện ích 1×1 (nền trong suốt • chỉ SVG)",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = HyperOsColors.TextSecondary
+                        color = Color(0xFFCBD5E1)
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         WidgetPreviewCard(
-                            modifier = Modifier.weight(1f),
-                            title = "Gỡ lỗi",
-                            isSafe = false
+                            drawableRes = R.drawable.ic_widget_bank_debug,
+                            caption = "Gỡ lỗi"
                         )
                         WidgetPreviewCard(
-                            modifier = Modifier.weight(1f),
-                            title = "Ngân hàng",
-                            isSafe = true
+                            drawableRes = R.drawable.ic_widget_bank_safe,
+                            caption = "Ngân hàng"
                         )
                         WidgetPreviewCard(
-                            modifier = Modifier.weight(1f),
-                            title = "Sáng ngay",
-                            isSafe = false,
-                            isWakeWidget = true
+                            drawableRes = R.drawable.ic_widget_moon,
+                            caption = "Nghỉ"
+                        )
+                        WidgetPreviewCard(
+                            drawableRes = R.drawable.ic_widget_sun,
+                            caption = "Sáng ngay"
                         )
                     }
                 }
@@ -752,50 +760,22 @@ fun ShizukuScreen(
 
 @Composable
 private fun WidgetPreviewCard(
-    modifier: Modifier = Modifier,
-    title: String,
-    isSafe: Boolean,
-    isWakeWidget: Boolean = false
+    drawableRes: Int,
+    caption: String
 ) {
-    val bgColor = if (isSafe) Color(0xFFECFDF5) else Color.White
-    val borderColor = if (isSafe) Color(0xFFA7F3D0) else Color(0xFFDCE7FF)
-    val badgeColor = if (isSafe) Color(0xFFD1FAE5) else Color(0xFFEFF6FF)
-    val iconColor = if (isSafe) Color(0xFF15803D) else HyperOsColors.Accent
-    val titleColor = if (isSafe) Color(0xFF065F46) else HyperOsColors.TextPrimary
-
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-            .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(badgeColor),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = when {
-                    isSafe -> Icons.Rounded.VerifiedUser
-                    isWakeWidget -> Icons.Rounded.WbSunny
-                    else -> Icons.Rounded.PowerSettingsNew
-                },
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Spacer(Modifier.height(5.dp))
+        Image(
+            painter = painterResource(id = drawableRes),
+            contentDescription = caption,
+            modifier = Modifier.size(44.dp)
+        )
         Text(
-            text = title,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = titleColor,
+            text = caption,
+            fontSize = 10.5.sp,
+            color = Color(0xFFE2E8F0),
             maxLines = 1
         )
     }

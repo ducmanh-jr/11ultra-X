@@ -51,26 +51,14 @@ class BankModeWidgetProvider : AppWidgetProvider() {
 
                 val views = RemoteViews(appCtx.packageName, R.layout.widget_bank_mode).apply {
                     if (busy) {
-                        setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_busy)
-                        setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_busy)
-                        setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_power)
-                        setTextViewText(R.id.widget_title, "Đợi...")
-                        setTextColor(R.id.widget_title, 0xFF334155.toInt())
+                        setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_bank_busy)
                     } else {
                         val status = PermissionNavigator.readDevDebugStatus(appCtx)
-                        if (status.isBankSafe) {
-                            setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_safe)
-                            setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_safe)
-                            setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_shield)
-                            setTextViewText(R.id.widget_title, "Ngân hàng")
-                            setTextColor(R.id.widget_title, 0xFF065F46.toInt())
-                        } else {
-                            setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_debug)
-                            setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_debug)
-                            setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_power)
-                            setTextViewText(R.id.widget_title, "Gỡ lỗi")
-                            setTextColor(R.id.widget_title, 0xFF0F172A.toInt())
-                        }
+                        setImageViewResource(
+                            R.id.widget_icon,
+                            if (status.isBankSafe) R.drawable.ic_widget_bank_safe
+                            else R.drawable.ic_widget_bank_debug
+                        )
                     }
                     setOnClickPendingIntent(R.id.widget_root, pendingIntent)
                 }
