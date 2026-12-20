@@ -3,16 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>11ultra-X • Mô phỏng 2D Tương tác (Mi 11 Ultra)</title>
+  <title>11ultra-X • Mô phỏng Mi 11 Ultra</title>
   <style>
     :root {
-      --bg: #f1f5f9;
-      --card: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
       --accent: #3482ff;
-      --accent-dark: #2563eb;
-      --emerald: #10b981;
       --border: #e2e8f0;
       --soft: #f2f4f7;
     }
@@ -22,98 +18,31 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: radial-gradient(circle at 20% 10%, #e0edff 0%, #f1f5f9 45%, #e8eef6 100%);
+      background: #f5f7fa;
       color: var(--text);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 20px 16px 36px;
+      justify-content: center;
+      padding: 20px 16px;
+      gap: 20px;
     }
-
-    .topbar {
-      width: 100%;
-      max-width: 980px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .brand-badge {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #3482ff, #0ea5e9);
-      display: grid;
-      place-items: center;
-      color: #fff;
-      font-weight: 800;
-      font-size: 15px;
-      box-shadow: 0 8px 18px rgba(52, 130, 255, 0.28);
-    }
-
-    .brand h1 {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.3px;
-    }
-
-    .brand p {
-      margin: 2px 0 0;
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-
-    .top-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .pill-link {
-      text-decoration: none;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--text);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .pill-link.primary {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-      box-shadow: 0 6px 16px rgba(52, 130, 255, 0.25);
-    }
-
-    .pill-link:hover { transform: translateY(-1px); }
 
     .stage {
       width: 100%;
       max-width: 980px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 28px;
+      display: flex;
+      justify-content: center;
       align-items: start;
+      gap: 0;
     }
 
     @media (max-width: 820px) {
       .stage {
-        grid-template-columns: 1fr;
-        justify-items: center;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
       }
     }
 
@@ -121,212 +50,197 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
-      width: 100%;
     }
 
-    .col-label {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.7px;
-      text-transform: uppercase;
-      color: var(--muted);
-      background: rgba(255, 255, 255, 0.8);
-      padding: 5px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
+    .phone-col.front-col {
+      margin-left: -34px;
+      z-index: 2;
     }
 
-    /* ================= LEFT PHONE: MI 11 ULTRA BACK ================= */
+    @media (max-width: 820px) {
+      .phone-col.front-col { margin-left: 0; }
+    }
+
+    /* ================= LEFT PHONE: MI 11 ULTRA CERAMIC BLACK BACK ================= */
     .phone-back-shell {
       position: relative;
-      width: 300px;
-      height: 580px;
-      border-radius: 44px;
-      padding: 6px;
-      background: linear-gradient(135deg, #d7dde6 0%, #f8fafc 45%, #bac3cf 100%);
-      box-shadow: 0 26px 50px rgba(15, 23, 42, 0.16), inset 0 1px 2px rgba(255,255,255,0.9);
+      width: 276px;
+      height: 648px;
+      border-radius: 34px;
+      padding: 2.5px;
+      background: linear-gradient(90deg, #52565e 0%, #22252a 15%, #1c1e23 85%, #52565e 100%);
+      box-shadow: -8px 26px 46px rgba(15, 23, 42, 0.24), 0 8px 18px rgba(15, 23, 42, 0.12);
     }
 
     .phone-back-body {
       position: relative;
       width: 100%;
       height: 100%;
-      border-radius: 38px;
-      background: linear-gradient(155deg, #ffffff 0%, #f3f5f9 55%, #e7ebf2 100%);
+      border-radius: 31.5px;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,0) 45%, rgba(255,255,255,0.06) 72%, rgba(255,255,255,0.11) 100%),
+        linear-gradient(90deg, #4a4d52 0%, #1e2024 3%, #111214 10%, #17191d 50%, #131518 86%, #272a2f 96%, #4a4d52 100%);
       overflow: hidden;
     }
 
     .side-btn {
       position: absolute;
-      left: -4px;
-      width: 4px;
-      background: #b9c2cf;
+      left: -3px;
+      width: 3px;
+      background: #4b4f58;
       border-radius: 3px 0 0 3px;
     }
-    .side-btn.vol { top: 145px; height: 64px; }
-    .side-btn.pwr { top: 228px; height: 38px; }
+    .side-btn.vol { top: 156px; height: 74px; }
+    .side-btn.pwr { top: 254px; height: 38px; }
 
     .side-btn-right {
       position: absolute;
-      right: -4px;
-      width: 4px;
-      background: #b9c2cf;
+      right: -3px;
+      width: 3px;
+      background: #4b4f58;
       border-radius: 0 3px 3px 0;
     }
-    .side-btn-right.vol { top: 145px; height: 64px; }
-    .side-btn-right.pwr { top: 228px; height: 38px; }
+    .side-btn-right.vol { top: 156px; height: 74px; }
+    .side-btn-right.pwr { top: 254px; height: 38px; }
 
     .camera-island {
       position: absolute;
-      top: 22px;
-      left: 18px;
-      right: 18px;
-      height: 170px;
-      border-radius: 28px;
-      background: linear-gradient(180deg, #1d2027 0%, #0d0e12 100%);
-      border: 1px solid #323743;
-      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.14);
+      top: 24px;
+      left: 14px;
+      right: 14px;
+      height: 152px;
+      border-radius: 18px;
+      background: linear-gradient(155deg, #23252b 0%, #14161a 50%, #0b0c0f 100%);
+      border: 1px solid #4a4e58;
+      box-shadow: 0 14px 26px rgba(0, 0, 0, 0.36), inset 0 1px 1px rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+
+    .camera-island::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.02) 36%, transparent 42%);
+      pointer-events: none;
+      z-index: 3;
     }
 
     .lens {
       position: absolute;
-      left: 22px;
+      top: 15px;
       border-radius: 50%;
-      background: #08090c;
-      border: 2px solid #2b303c;
+      padding: 3px;
+      background: linear-gradient(135deg, #6b707b 0%, #25282f 35%, #4a4e58 68%, #181a1f 100%);
       display: grid;
       place-items: center;
-      box-shadow: inset 0 3px 8px rgba(0,0,0,0.85);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.55);
     }
-    .lens-main { top: 18px; width: 58px; height: 58px; }
-    .lens-wide { top: 92px; width: 56px; height: 56px; }
+    .lens-main { left: 16px; width: 50px; height: 50px; }
+    .lens-wide { left: 78px; width: 50px; height: 50px; }
 
     .lens-glass {
-      width: 68%;
-      height: 68%;
+      width: 100%;
+      height: 100%;
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #2c3e66 0%, #0f172a 55%, #05070b 100%);
+      background: radial-gradient(circle at 38% 34%, #2b3e63 0%, #121d33 40%, #080c15 76%, #1a2233 100%);
+      border: 4px solid #0d0e12;
       position: relative;
       display: grid;
       place-items: center;
     }
-    .lens-glass::before {
-      content: "";
-      width: 34%;
-      height: 34%;
-      border-radius: 50%;
-      background: #04060a;
-    }
+    .lens-glass::before { content: ""; width: 34%; height: 34%; border-radius: 50%; background: #030508; }
     .lens-glass::after {
-      content: "";
-      position: absolute;
-      top: 18%;
-      left: 22%;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: rgba(255,255,255,0.45);
+      content: ""; position: absolute; top: 18%; left: 20%; width: 7px; height: 4.5px;
+      transform: rotate(-30deg); border-radius: 50%; background: rgba(255,255,255,0.45);
     }
 
     .lens-periscope {
       position: absolute;
-      left: 96px;
-      top: 100px;
+      left: 20px;
+      top: 86px;
       width: 44px;
-      height: 38px;
-      border-radius: 9px;
-      background: #090b0e;
-      border: 1.5px solid #2c313d;
+      height: 44px;
+      border-radius: 10px;
+      padding: 2.5px;
+      background: linear-gradient(135deg, #6b707b, #25282f, #4a4e58);
       display: grid;
       place-items: center;
     }
     .lens-periscope-inner {
-      width: 28px;
-      height: 22px;
-      border-radius: 5px;
-      background: radial-gradient(circle at 40% 35%, #1d2d4e, #07090d);
+      width: 100%;
+      height: 100%;
+      border-radius: 7.5px;
+      background: #0d0e12;
       display: grid;
       place-items: center;
     }
     .lens-periscope-inner::after {
-      content: "";
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: #040508;
+      content: ""; width: 28px; height: 22px; border-radius: 4px;
+      background: radial-gradient(circle at 45% 40%, #1d2d4e 0%, #07090d 75%);
+      border: 1px solid #263042;
     }
 
     .cam-label {
       position: absolute;
-      left: 96px;
-      top: 40px;
-      width: 44px;
+      left: 72px;
+      top: 93px;
+      width: 68px;
       text-align: center;
-      color: #cbd5e1;
+      color: #e2e8f0;
       font-weight: 700;
-      font-size: 13px;
-      letter-spacing: 0.7px;
+      font-size: 13.5px;
+      letter-spacing: 0.8px;
     }
     .cam-label span {
       display: block;
-      font-size: 6.5px;
+      font-size: 5.5px;
       font-weight: 600;
-      color: #64748b;
-      letter-spacing: 0.5px;
+      color: #94a3b8;
+      letter-spacing: 0.35px;
       margin-top: 2px;
     }
 
     .triple-flash {
       position: absolute;
-      left: 150px;
-      top: 28px;
-      width: 10px;
-      height: 38px;
-      border-radius: 5px;
-      background: #e2e8f0;
-      border: 1px solid #475569;
+      left: 146px;
+      top: 20px;
+      width: 8.5px;
+      height: 32px;
+      border-radius: 4.5px;
+      background: #d4dae3;
+      border: 1px solid #3f444f;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: space-evenly;
       padding: 2px 0;
     }
-    .triple-flash i {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: #fde047;
-      display: block;
-    }
+    .triple-flash i { width: 4.5px; height: 4.5px; border-radius: 50%; background: #fde047; display: block; }
 
-    /* Rear Screen 126x294 scaled cleanly -> 68 x 146 */
     .rear-screen-bezel {
       position: absolute;
-      right: 16px;
-      top: 12px;
-      width: 68px;
-      height: 146px;
+      right: 11px;
+      top: 11px;
+      width: 62px;
+      height: 130px;
       border-radius: 11px;
       background: #000000;
-      border: 1.5px solid #3a4252;
-      padding: 2px;
       cursor: pointer;
       overflow: hidden;
+      z-index: 2;
     }
 
     .rear-screen {
       position: relative;
       width: 100%;
       height: 100%;
-      border-radius: 8px;
+      border-radius: 10px;
       background: #000000;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      transition: filter 0.2s ease;
     }
 
     .rear-layer {
@@ -339,187 +253,69 @@
       transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
       pointer-events: none;
     }
-
-    .rear-stock {
-      background: #000;
-    }
-    .rear-stock img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
+    .rear-stock { background: #000; }
+    .rear-stock img { width: 100%; height: 100%; object-fit: cover; }
     .rear-stock-clock {
-      position: absolute;
-      top: 10px;
-      left: 0;
-      right: 0;
-      text-align: center;
-      color: #fff;
-      text-shadow: 0 1px 4px rgba(0,0,0,0.75);
+      position: absolute; top: 10px; left: 0; right: 0; text-align: center;
+      color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.75);
     }
-    .rear-stock-clock .t {
-      font-size: 16px;
-      font-weight: 700;
-      line-height: 1;
-      letter-spacing: -0.5px;
-    }
-    .rear-stock-clock .d {
-      font-size: 7px;
-      font-weight: 600;
-      opacity: 0.9;
-      margin-top: 2px;
-    }
+    .rear-stock-clock .t { font-size: 16px; font-weight: 700; line-height: 1; }
+    .rear-stock-clock .d { font-size: 7px; font-weight: 600; opacity: 0.9; margin-top: 2px; }
 
-    .rear-app-icon {
-      background: #000;
-      color: #fff;
-      padding: 8px 6px 14px;
-      justify-content: space-between;
-    }
-    .rear-app-icon .app-svg-wrap {
-      margin-top: 24px;
-      width: 34px;
-      height: 34px;
-      display: grid;
-      place-items: center;
-      animation: popIn 0.25s ease;
-    }
-    .rear-app-icon .app-name {
-      font-size: 8px;
-      font-weight: 600;
-      color: #cbd5e1;
-      text-align: center;
-      max-width: 56px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .rear-app-icon { background: #000; color: #fff; padding: 8px 6px 14px; justify-content: space-between; }
+    .rear-app-icon .app-svg-wrap { margin-top: 24px; width: 34px; height: 34px; display: grid; place-items: center; }
+    .rear-app-icon .app-name { font-size: 8px; font-weight: 600; color: #cbd5e1; }
 
-    .rear-notif {
-      background: #05070c;
-      color: #fff;
-      padding: 10px 6px 14px;
-      justify-content: space-between;
-    }
+    .rear-notif { background: #05070c; color: #fff; padding: 10px 6px 14px; justify-content: space-between; }
     .rear-notif-card {
-      margin-top: 14px;
-      width: 100%;
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.16);
-      border-radius: 8px;
-      padding: 6px 5px;
-      text-align: center;
+      margin-top: 14px; width: 100%; background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 6px 5px; text-align: center;
     }
-    .rear-notif-card .n-app {
-      font-size: 7px;
-      font-weight: 700;
-      color: #60a5fa;
-      margin-top: 3px;
-    }
-    .rear-notif-card .n-title {
-      font-size: 7.5px;
-      font-weight: 700;
-      color: #fff;
-      margin-top: 2px;
-    }
-    .rear-notif-card .n-body {
-      font-size: 6.5px;
-      color: #cbd5e1;
-      margin-top: 2px;
-      line-height: 1.25;
-    }
+    .rear-notif-card .n-app { font-size: 7px; font-weight: 700; color: #60a5fa; margin-top: 3px; }
+    .rear-notif-card .n-title { font-size: 7.5px; font-weight: 700; color: #fff; margin-top: 2px; }
+    .rear-notif-card .n-body { font-size: 6.5px; color: #cbd5e1; margin-top: 2px; line-height: 1.25; }
 
     .swipe-up-chevron {
-      position: absolute;
-      bottom: 4px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 28px;
-      height: 14px;
-      display: grid;
-      place-items: center;
-      pointer-events: auto;
-      cursor: grab;
-      animation: bounceUp 1.6s infinite ease-in-out;
+      position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%);
+      width: 28px; height: 14px; display: grid; place-items: center;
+      pointer-events: auto; cursor: grab; animation: bounceUp 1.6s infinite ease-in-out;
     }
-
-    .rear-sleep {
-      background: #000;
-      opacity: 0;
-    }
-
+    .rear-sleep { background: #000; opacity: 0; }
     .rear-hint-pill {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      background: rgba(0,0,0,0.72);
-      color: #fff;
-      font-size: 7.5px;
-      font-weight: 600;
-      padding: 3px 6px;
-      border-radius: 999px;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.2s ease;
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.72); color: #fff; font-size: 7.5px; font-weight: 600;
+      padding: 3px 6px; border-radius: 999px; pointer-events: none; opacity: 0; transition: opacity 0.2s ease;
       white-space: nowrap;
     }
     .rear-hint-pill.show { opacity: 1; }
 
     .mi-logo {
       position: absolute;
-      bottom: 34px;
+      bottom: 46px;
       left: 50%;
       transform: translateX(-50%);
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      background: #cbd5e1;
-      opacity: 0.7;
-      display: grid;
-      place-items: center;
-      color: #fff;
-      font-weight: 800;
-      font-size: 12px;
-    }
-
-    .back-quick-bar {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .mini-btn {
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--text);
-      padding: 6px 11px;
-      border-radius: 999px;
-      font-size: 11.5px;
+      color: #b4b9c2;
       font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      font-size: 13.5px;
+      letter-spacing: 3.4px;
     }
-    .mini-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
-    .mini-btn:active { transform: scale(0.97); }
 
     /* ================= RIGHT PHONE: MI 11 ULTRA FRONT ================= */
     .phone-front-shell {
       position: relative;
-      width: 300px;
-      height: 580px;
-      border-radius: 44px;
-      padding: 8px;
-      background: #0f172a;
-      box-shadow: 0 26px 50px rgba(15, 23, 42, 0.22);
+      width: 278px;
+      height: 652px;
+      border-radius: 34px;
+      padding: 5px;
+      background: linear-gradient(90deg, #3a3e47 0%, #0a0b0e 4%, #0a0b0e 96%, #3a3e47 100%);
+      box-shadow: -14px 24px 38px rgba(15, 23, 42, 0.34), 0 10px 22px rgba(15, 23, 42, 0.16);
     }
 
     .phone-front-screen {
       position: relative;
       width: 100%;
       height: 100%;
-      border-radius: 36px;
+      border-radius: 29px;
       background: #ffffff;
       overflow: hidden;
       display: flex;
@@ -527,373 +323,114 @@
     }
 
     .punch-hole {
-      position: absolute;
-      top: 13px;
-      left: 18px;
-      width: 13px;
-      height: 13px;
-      border-radius: 50%;
-      background: #090d16;
-      z-index: 20;
-      box-shadow: inset 0 0 2px #334155;
+      position: absolute; top: 13px; left: 18px; width: 13px; height: 13px;
+      border-radius: 50%; background: #090d16; z-index: 20;
     }
 
     .status-bar {
-      height: 36px;
-      padding: 10px 18px 0 38px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-      font-weight: 600;
-      z-index: 15;
+      position: absolute; top: 0; left: 0; right: 0; height: 36px;
+      padding: 10px 16px 0 36px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 10.5px; font-weight: 600; color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.35); z-index: 15;
+    }
+    .status-bar.dark { color: #111111; text-shadow: none; }
+
+    .home-screen { position: relative; width: 100%; height: 100%; overflow: hidden; background: #5b6d7f; }
+    .home-wallpaper { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+    .weather-pill {
+      position: absolute; right: 14px; top: 39.5%; width: 146px; padding: 9px 12px;
+      border-radius: 22px; background: rgba(24, 37, 68, 0.86); backdrop-filter: blur(10px);
+      color: #fff; display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.22); z-index: 4;
+    }
+    .weather-pill .city { font-size: 9.5px; font-weight: 500; opacity: 0.92; }
+    .weather-pill .temp { font-size: 16px; font-weight: 700; margin-top: 1px; }
+    .weather-pill .aqi { font-size: 8.5px; opacity: 0.88; margin-top: 2px; text-align: right; }
+
+    .home-icon-btn {
+      position: absolute; width: 48px; height: 48px; border: none; background: transparent;
+      padding: 0; cursor: pointer; display: grid; place-items: center; z-index: 5;
+      transition: transform 0.14s ease;
+    }
+    .home-icon-btn:active { transform: scale(0.9); }
+
+    .squircle {
+      width: 44px; height: 44px; border-radius: 13px; background: #17181b;
+      display: grid; place-items: center; box-shadow: 0 6px 14px rgba(0,0,0,0.34);
     }
 
-    .front-mode-tabs {
-      display: flex;
-      gap: 6px;
-      padding: 8px 14px 4px;
-      background: transparent;
-      z-index: 10;
+    .page-dots {
+      position: absolute; bottom: 84px; left: 0; right: 0;
+      display: flex; justify-content: center; gap: 6px; z-index: 5;
     }
+    .page-dots span { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.45); }
+    .page-dots span.active { background: #ffffff; }
 
-    .front-tab-btn {
-      flex: 1;
-      border: none;
-      padding: 7px 8px;
-      border-radius: 10px;
-      font-size: 11.5px;
-      font-weight: 600;
-      cursor: pointer;
-      background: #eef2f7;
-      color: #475569;
-      transition: all 0.18s ease;
+    .home-dock {
+      position: absolute; bottom: 24px; left: 0; right: 0;
+      display: flex; justify-content: center; gap: 22px; z-index: 5;
     }
-    .front-tab-btn.active {
-      background: var(--accent);
-      color: #fff;
-      box-shadow: 0 4px 10px rgba(52, 130, 255, 0.25);
+    .dock-btn {
+      width: 46px; height: 46px; border: none; background: transparent;
+      padding: 0; cursor: pointer; display: grid; place-items: center;
     }
+    .home-gesture-bar {
+      position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%);
+      width: 84px; height: 3.5px; border-radius: 999px;
+      background: rgba(255,255,255,0.55); cursor: pointer; z-index: 25;
+    }
+    .home-gesture-bar.dark { background: rgba(15, 23, 42, 0.25); }
 
+    /* In-App View */
     .front-content {
-      flex: 1;
-      overflow-y: auto;
-      padding: 8px 14px 14px;
-      display: flex;
-      flex-direction: column;
+      position: relative; flex: 1; overflow-y: auto; padding: 40px 14px 14px;
+      display: flex; flex-direction: column; background: #ffffff;
     }
-
-    /* App UI inside Front Screen */
-    .app-header-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 4px 4px 10px;
-    }
-    .app-header-title {
-      font-size: 22px;
-      font-weight: 500;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .live-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--accent);
-      transition: opacity 0.2s;
-    }
+    .app-header-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 10px; }
+    .app-header-title { font-size: 20px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); transition: opacity 0.2s; }
 
     .hero-power-btn {
-      width: 100%;
-      border: 1px solid transparent;
-      border-radius: 22px;
-      padding: 15px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      cursor: pointer;
-      text-align: left;
-      transition: all 0.22s ease;
-      margin-bottom: 10px;
+      width: 100%; border: 1px solid transparent; border-radius: 22px; padding: 15px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      cursor: pointer; text-align: left; transition: all 0.22s ease; margin-bottom: 10px;
     }
-    .hero-power-btn.on {
-      background: var(--accent);
-      color: #fff;
-      box-shadow: 0 10px 22px rgba(52, 130, 255, 0.28);
-    }
-    .hero-power-btn.off {
-      background: var(--soft);
-      color: #111111;
-      border-color: #e2e6ed;
-    }
-    .hero-power-btn:active { transform: scale(0.985); }
-
-    .hero-power-title {
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: -0.2px;
-    }
-    .hero-power-sub {
-      font-size: 11px;
-      margin-top: 4px;
-      line-height: 1.35;
-      opacity: 0.86;
-    }
-    .hero-power-circle {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      display: grid;
-      place-items: center;
-    }
+    .hero-power-btn.on { background: var(--accent); color: #fff; box-shadow: 0 10px 22px rgba(52, 130, 255, 0.28); }
+    .hero-power-btn.off { background: var(--soft); color: #111111; border-color: #e2e6ed; }
+    .hero-power-title { font-size: 14.5px; font-weight: 700; }
+    .hero-power-sub { font-size: 11px; margin-top: 4px; line-height: 1.35; opacity: 0.86; }
+    .hero-power-circle { width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; }
     .hero-power-btn.on .hero-power-circle { background: rgba(255,255,255,0.22); color: #fff; }
     .hero-power-btn.off .hero-power-circle { background: #fff; color: #111; }
 
-    .isolated-box {
-      background: #f7f8fa;
-      border-radius: 16px;
-      padding: 14px;
-      font-size: 12px;
-      line-height: 1.5;
-      color: #64748b;
-    }
-
-    .feature-list {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .section-lbl {
-      font-size: 10.5px;
-      font-weight: 700;
-      color: #8e95a2;
-      text-transform: uppercase;
-      padding: 8px 4px 4px;
-      letter-spacing: 0.4px;
-    }
-
-    .ui-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 4px;
-      border-bottom: 1px solid #f0f2f5;
-      font-size: 12.5px;
-      font-weight: 500;
-    }
-
-    .ui-pill {
-      border: none;
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 11.5px;
-      font-weight: 600;
-      cursor: pointer;
-      background: #f2f4f7;
-      color: #111;
-      transition: all 0.15s ease;
-    }
-    .ui-pill.primary {
-      background: var(--accent);
-      color: #fff;
-    }
-    .ui-pill:active { transform: scale(0.95); }
-
-    .app-chip-row {
-      display: flex;
-      gap: 6px;
-      padding: 6px 0 4px;
-      flex-wrap: wrap;
-    }
-
-    .app-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      border: 1px solid #e2e8f0;
-      background: #fff;
-      border-radius: 999px;
-      padding: 5px 9px;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .app-chip:hover { border-color: var(--accent); background: #f8fbff; }
-
-    .switch-btn {
-      width: 38px;
-      height: 22px;
-      border-radius: 999px;
-      border: none;
-      background: #e6e8ec;
-      position: relative;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
+    .isolated-box { background: #f7f8fa; border-radius: 16px; padding: 14px; font-size: 12px; line-height: 1.5; color: #64748b; }
+    .feature-list { display: flex; flex-direction: column; gap: 2px; }
+    .section-lbl { font-size: 10.5px; font-weight: 700; color: #8e95a2; text-transform: uppercase; padding: 8px 4px 4px; }
+    .ui-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px; border-bottom: 1px solid #f0f2f5; font-size: 12.5px; font-weight: 500; }
+    .ui-pill { border: none; border-radius: 999px; padding: 6px 12px; font-size: 11.5px; font-weight: 600; cursor: pointer; background: #f2f4f7; color: #111; }
+    .ui-pill.primary { background: var(--accent); color: #fff; }
+    .app-chip-row { display: flex; gap: 6px; padding: 6px 0 4px; flex-wrap: wrap; }
+    .app-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .switch-btn { width: 38px; height: 22px; border-radius: 999px; border: none; background: #e6e8ec; position: relative; cursor: pointer; transition: background 0.2s; }
     .switch-btn.on { background: var(--accent); }
-    .switch-btn::after {
-      content: "";
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #fff;
-      transition: transform 0.2s;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-    }
+    .switch-btn::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
     .switch-btn.on::after { transform: translateX(16px); }
 
-    /* Launcher Mode inside Front Screen */
-    .launcher-bg {
-      flex: 1;
-      border-radius: 22px;
-      background: linear-gradient(160deg, #0f172a 0%, #1e3a8a 48%, #0284c7 100%);
-      padding: 16px 14px;
-      color: #fff;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-
-    .launcher-clock {
-      text-align: center;
-      margin-top: 6px;
-    }
-    .launcher-clock .big-time { font-size: 34px; font-weight: 300; letter-spacing: -1px; }
-    .launcher-clock .sub-date { font-size: 11px; opacity: 0.8; }
-
-    .widget-1x1-area {
-      background: rgba(255,255,255,0.12);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 18px;
-      padding: 10px 12px;
-    }
-    .widget-1x1-title {
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      opacity: 0.85;
-      margin-bottom: 10px;
-      text-align: center;
-    }
-    .widget-1x1-row {
-      display: flex;
-      justify-content: space-around;
-      align-items: center;
-    }
-    .widget-1x1-btn {
-      background: transparent;
-      border: none;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      color: #fff;
-      padding: 4px;
-      transition: transform 0.16s ease;
-    }
-    .widget-1x1-btn:active { transform: scale(0.9); }
-    .widget-1x1-btn span { font-size: 10px; opacity: 0.85; }
-
-    .launcher-apps-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-top: 8px;
-    }
-    .launcher-app-item {
-      background: transparent;
-      border: none;
-      color: #fff;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 5px;
-      cursor: pointer;
-      padding: 2px;
-    }
-    .launcher-app-item:active { transform: scale(0.92); }
-    .launcher-app-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 13px;
-      background: rgba(255,255,255,0.94);
-      display: grid;
-      place-items: center;
-      box-shadow: 0 6px 14px rgba(0,0,0,0.22);
-    }
-    .launcher-app-item span {
-      font-size: 10px;
-      font-weight: 500;
-      text-align: center;
-    }
-
-    /* Live Engine Log Bar */
-    .log-panel {
-      width: 100%;
-      max-width: 980px;
-      margin-top: 22px;
-      background: #0f172a;
-      color: #e2e8f0;
-      border-radius: 16px;
-      padding: 12px 16px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
-    }
-    .log-badge {
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-weight: 700;
-      font-size: 11px;
-    }
-    .log-badge.on { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-    .log-badge.off { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+    .back-quick-bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .mini-btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .mini-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
 
     @keyframes bounceUp {
       0%, 100% { transform: translate(-50%, 0); opacity: 0.7; }
       50% { transform: translate(-50%, -3px); opacity: 1; }
     }
-    @keyframes popIn {
-      0% { transform: scale(0.75); opacity: 0; }
-      100% { transform: scale(1); opacity: 1; }
-    }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-badge">11X</div>
-      <div>
-        <h1>11ultra-X • Mô phỏng 2D Tương tác</h1>
-        <p>Bấm trực tiếp trên Mặt trước (phải) và chạm đúp / vuốt lên trên Màn phụ Mặt lưng (trái)</p>
-      </div>
-    </div>
-    <div class="top-actions">
-      <a class="pill-link" href="https://github.com/ducmanh-jr/11ultra-X">← Quay lại GitHub</a>
-      <a class="pill-link primary" href="https://github.com/ducmanh-jr/11ultra-X/releases/latest/download/11ultra-X-release.apk">Tải APK v3.0.7</a>
-    </div>
-  </header>
-
   <main class="stage">
     <!-- ==================== LEFT: MI 11 ULTRA BACK ==================== -->
     <section class="phone-col">
-      <div class="col-label">Mặt lưng Mi 11 Ultra • Display #2 (126×294)</div>
       <div class="phone-back-shell">
         <div class="side-btn vol"></div>
         <div class="side-btn pwr"></div>
@@ -905,86 +442,172 @@
             <div class="cam-label">120X<span>AI CAMERA</span></div>
             <div class="triple-flash"><i></i><i></i><i></i></div>
 
-            <!-- Interactive 126x294 Rear Display -->
             <div class="rear-screen-bezel" id="rearTouchArea" title="Chạm đúp để đánh thức / gia hạn, vuốt lên mũi tên để về mặc định">
               <div class="rear-screen">
-                <!-- Layer 1: Stock Xiaomi + Doraemon GIF -->
                 <div class="rear-layer rear-stock" id="layerStock">
                   <img id="doraemonGif" src="assets/doraemon_126x294_full_canh.gif" alt="Doraemon Rear Wallpaper" />
                   <div class="rear-stock-clock">
-                    <div class="t" id="rearClockTime">21:54</div>
-                    <div class="d" id="rearClockDate">CN, 21/12</div>
+                    <div class="t" id="rearClockTime">3:34</div>
+                    <div class="d">CN, 21/12</div>
                   </div>
                 </div>
 
-                <!-- Layer 2: App Icon -->
                 <div class="rear-layer rear-app-icon" id="layerAppIcon" style="opacity:0; pointer-events:none;">
                   <div class="app-svg-wrap" id="rearAppSvg"></div>
                   <div class="app-name" id="rearAppLabel">Chrome</div>
-                  <div class="swipe-up-chevron" id="chevronApp" title="Vuốt lên hoặc chạm để về mặc định">
+                  <div class="swipe-up-chevron">
                     <svg width="20" height="10" viewBox="0 0 24 12" fill="none">
                       <path d="M4 9L12 2L20 9" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </div>
                 </div>
 
-                <!-- Layer 3: Priority Notification -->
                 <div class="rear-layer rear-notif" id="layerNotif" style="opacity:0; pointer-events:none;">
                   <div class="rear-notif-card">
                     <div id="notifAppSvg" style="display:grid;place-items:center;"></div>
                     <div class="n-app" id="notifAppName">Messenger</div>
                     <div class="n-title" id="notifTitle">Tin nhắn mới</div>
-                    <div class="n-body" id="notifBody">Màn phụ vừa ưu tiên hiện thông báo!</div>
+                    <div class="n-body" id="notifBody">Thông báo ưu tiên!</div>
                   </div>
-                  <div class="swipe-up-chevron" id="chevronNotif" title="Vuốt lên hoặc chạm để về mặc định">
+                  <div class="swipe-up-chevron">
                     <svg width="20" height="10" viewBox="0 0 24 12" fill="none">
                       <path d="M4 9L12 2L20 9" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </div>
                 </div>
 
-                <!-- Layer 4: Sleep (Black) -->
                 <div class="rear-layer rear-sleep" id="layerSleep"></div>
-
-                <!-- Micro toast hint -->
                 <div class="rear-hint-pill" id="rearHintPill">+15s</div>
               </div>
             </div>
           </div>
 
-          <div class="mi-logo">mi</div>
+          <div class="mi-logo">XIAOMI</div>
         </div>
-      </div>
-
-      <div class="back-quick-bar">
-        <button class="mini-btn" id="btnDoubleTapRear">👆 Chạm đúp màn phụ</button>
-        <button class="mini-btn" id="btnTiltRear">📱 Nghiêng máy</button>
-        <button class="mini-btn" id="btnSwitchGif">🎨 Đổi GIF Doraemon</button>
       </div>
     </section>
 
     <!-- ==================== RIGHT: MI 11 ULTRA FRONT ==================== -->
-    <section class="phone-col">
-      <div class="col-label">Mặt trước Mi 11 Ultra • Điều khiển 11ultra-X</div>
+    <section class="phone-col front-col">
       <div class="phone-front-shell">
         <div class="side-btn-right vol"></div>
         <div class="side-btn-right pwr"></div>
         <div class="phone-front-screen">
           <div class="punch-hole"></div>
           <div class="status-bar" id="frontStatusBar">
-            <span id="frontClock">21:54</span>
-            <span>Wi-Fi • 🔋 86%</span>
+            <span id="frontClock">3:34</span>
+            <span style="display:flex;align-items:center;gap:5px;font-size:9px;">
+              <span>5.52 KB/s</span>
+              <span>Wi-Fi</span>
+              <span style="border:1px solid currentColor;border-radius:3px;padding:0 3px;font-size:8px;">14</span>
+            </span>
           </div>
 
-          <div class="front-mode-tabs">
-            <button class="front-tab-btn active" id="tabAppBtn">Trong App 11ultra-X</button>
-            <button class="front-tab-btn" id="tabHomeBtn">Màn hình chính (Widget)</button>
+          <!-- ALPINE HOME SCREEN -->
+          <div class="home-screen" id="viewLauncher">
+            <svg class="home-wallpaper" viewBox="0 0 280 650" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#9ca6b0"/><stop offset="40%" stop-color="#cbd3da"/><stop offset="100%" stop-color="#93a6b8"/>
+                </linearGradient>
+                <linearGradient id="rockLit" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#9c9388"/><stop offset="55%" stop-color="#6e685f"/><stop offset="100%" stop-color="#3e3b36"/>
+                </linearGradient>
+                <linearGradient id="meadow" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#6b853c"/><stop offset="50%" stop-color="#425d27"/><stop offset="100%" stop-color="#1e2f16"/>
+                </linearGradient>
+              </defs>
+              <rect width="280" height="650" fill="url(#skyGrad)"/>
+              <polygon points="150,245 215,175 280,195 280,310 150,310" fill="#7d8996"/>
+              <polygon points="188,205 215,175 250,192 225,222" fill="#f1f5f9" opacity="0.9"/>
+              <polygon points="28,440 78,195 104,132 122,126 135,146 150,118 164,128 176,108 188,124 205,245 255,340 280,410 280,650 0,650 0,460" fill="url(#rockLit)"/>
+              <polygon points="0,425 110,360 190,260 280,305 280,650 0,650" fill="url(#meadow)"/>
+            </svg>
+
+            <div class="weather-pill">
+              <div><div class="city">Gia Lâm</div><div class="temp">14°</div></div>
+              <div style="text-align:right;"><div class="aqi">Khá tốt 85</div></div>
+            </div>
+
+            <button class="home-icon-btn" id="widgetPowerBtn" style="right:18px; top:51.5%;" title="Widget 1×1 Bật/Tắt 11ultra-X">
+              <svg id="widgetPowerSvg" width="40" height="40" viewBox="0 0 48 48">
+                <circle cx="24" cy="24" r="20" fill="#10B981"/>
+                <path d="M24 13v10" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+                <path d="M17.2 17.6a9.5 9.5 0 1 0 13.6 0" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+              </svg>
+            </button>
+
+            <button class="home-icon-btn" data-launch="facebook" style="left:20px; top:61.5%;" title="Mở Facebook">
+              <div class="squircle">
+                <svg width="24" height="24" viewBox="0 0 24 24">
+                  <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5Z" fill="#1877F2"/>
+                </svg>
+              </div>
+            </button>
+
+            <button class="home-icon-btn" data-launch="messenger" style="left:82px; top:61.5%;" title="Mở Messenger">
+              <div class="squircle" id="iconHomeMessenger"></div>
+            </button>
+
+            <button class="home-icon-btn" id="widgetWakeBtn" style="right:18px; top:62.5%;" title="Widget 1×1 Khôi phục màn phụ mặc định">
+              <svg width="34" height="34" viewBox="0 0 48 48">
+                <path d="M28 11a14 14 0 1 0 10.5 23.2A11.5 11.5 0 1 1 28 11Z" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round" opacity="0.92"/>
+              </svg>
+            </button>
+
+            <button class="home-icon-btn" id="openUltraAppBtn" style="right:18px; top:73%;" title="Mở ứng dụng 11ultra-X">
+              <div class="squircle" style="background:#0f172a; border:1px solid rgba(255,255,255,0.12);">
+                <svg width="30" height="30" viewBox="0 0 40 40">
+                  <rect x="6" y="8" width="28" height="24" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+                  <circle cx="13" cy="15" r="3.2" fill="#090d16" stroke="#64748b" stroke-width="0.9"/>
+                  <circle cx="13" cy="24" r="3.2" fill="#090d16" stroke="#64748b" stroke-width="0.9"/>
+                  <rect x="21" y="11" width="9" height="18" rx="2" fill="#38bdf8"/>
+                  <path d="M25.5 17v6M22.5 20h6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </button>
+
+            <div class="page-dots"><span></span><span class="active"></span><span></span></div>
+
+            <div class="home-dock">
+              <button class="dock-btn" data-launch="zalo" title="Mở App">
+                <div class="squircle">
+                  <svg width="26" height="26" viewBox="0 0 40 40">
+                    <circle cx="20" cy="20" r="14" fill="#FFFFFF"/>
+                    <path d="M13 18c0-4 3-7 8-7 4 0 6 2 6 5l-5 1 2 6-5 2v6h-4l-1-7-4-2 3-4Z" fill="#111111"/>
+                    <circle cx="18" cy="17" r="1.5" fill="#FFFFFF"/>
+                  </svg>
+                </div>
+              </button>
+              <button class="dock-btn" data-launch="chrome" title="Mở Google">
+                <div class="squircle">
+                  <svg width="24" height="24" viewBox="0 0 48 48">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                  </svg>
+                </div>
+              </button>
+              <button class="dock-btn" data-launch="clock" title="Mở Đồng hồ">
+                <div class="squircle">
+                  <svg width="26" height="26" viewBox="0 0 40 40">
+                    <circle cx="20" cy="20" r="15" fill="#111214" stroke="#334155" stroke-width="0.8"/>
+                    <path d="M20 20L15 13M20 20l7-3" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+                    <path d="M20 20l5 7" stroke="#EF4444" stroke-width="1.2" stroke-linecap="round"/>
+                    <circle cx="20" cy="20" r="1.6" fill="#FFFFFF"/>
+                  </svg>
+                </div>
+              </button>
+            </div>
+            <div class="home-gesture-bar"></div>
           </div>
 
-          <!-- TAB 1: IN-APP 11ULTRA-X UI -->
-          <div class="front-content" id="viewInApp">
+          <!-- IN-APP 11ULTRA-X UI -->
+          <div class="front-content" id="viewInApp" style="display:none;">
             <div class="app-header-row">
               <div class="app-header-title">
+                <button id="backToHomeBtn" style="border:none;background:#f2f4f7;width:26px;height:26px;border-radius:50%;cursor:pointer;font-weight:700;display:grid;place-items:center;" title="Về màn hình chính">‹</button>
                 <span>Chức năng</span>
                 <span class="live-dot" id="headerLiveDot"></span>
               </div>
@@ -1013,7 +636,6 @@
                 <span>Màn phụ mặc định</span>
                 <button class="ui-pill primary" id="btnRestoreStock">Khôi phục</button>
               </div>
-
               <div class="section-lbl">Hiển thị &amp; Icon ứng dụng</div>
               <div class="ui-row">
                 <span>Thử hiện icon (5s)</span>
@@ -1025,176 +647,59 @@
                 <button class="app-chip" data-app="messenger">Messenger</button>
                 <button class="app-chip" data-app="zalo">Zalo</button>
               </div>
-
               <div class="section-lbl">Thông báo màn phụ</div>
               <div class="ui-row">
                 <span>Thử thông báo ưu tiên</span>
                 <button class="ui-pill" id="btnTestNotif">Thử</button>
               </div>
-
               <div class="section-lbl">Cảm biến mặc định Xiaomi</div>
               <div class="ui-row">
                 <span>Chạm đúp để đánh thức</span>
-                <button class="switch-btn on" id="swDoubleTap" aria-label="Chạm đúp"></button>
+                <button class="switch-btn on" id="swDoubleTap"></button>
               </div>
               <div class="ui-row" style="border-bottom:none;">
                 <span>Nghiêng để sáng</span>
-                <button class="switch-btn on" id="swTilt" aria-label="Nghiêng"></button>
+                <button class="switch-btn on" id="swTilt"></button>
               </div>
             </div>
+            <div class="home-gesture-bar dark" id="gestureBackHome" title="Về màn hình chính"></div>
           </div>
-
-          <!-- TAB 2: LAUNCHER HOME WITH 1x1 WIDGETS & APPS -->
-          <div class="front-content" id="viewLauncher" style="display:none;">
-            <div class="launcher-bg">
-              <div class="launcher-clock">
-                <div class="big-time" id="launcherClock">21:54</div>
-                <div class="sub-date">Chủ Nhật, 21 tháng 12</div>
-              </div>
-
-              <div class="widget-1x1-area">
-                <div class="widget-1x1-title">2 Tiện ích 1×1 trong suốt</div>
-                <div class="widget-1x1-row">
-                  <button class="widget-1x1-btn" id="widgetPowerBtn" title="Widget 1×1 Bật/Tắt 11ultra-X">
-                    <svg id="widgetPowerSvg" width="42" height="42" viewBox="0 0 48 48">
-                      <circle cx="24" cy="24" r="20" fill="#10B981" fill-opacity="0.92"/>
-                      <path d="M24 14v9" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
-                      <path d="M17.5 18.2a9 9 0 1 0 13 0" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
-                    </svg>
-                    <span id="widgetPowerTxt">Bật / Tắt</span>
-                  </button>
-
-                  <button class="widget-1x1-btn" id="widgetWakeBtn" title="Widget 1×1 Khôi phục màn phụ mặc định">
-                    <svg id="widgetWakeSvg" width="42" height="42" viewBox="0 0 48 48">
-                      <circle cx="24" cy="24" r="20" fill="#0F172A" fill-opacity="0.72"/>
-                      <path d="M27.5 14.5a9.5 9.5 0 1 0 6.8 15.7A7.8 7.8 0 1 1 27.5 14.5Z" fill="#FDE047"/>
-                    </svg>
-                    <span>Khôi phục</span>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <div style="font-size:10.5px;opacity:0.8;margin-bottom:6px;text-align:center;">
-                  Chạm mở App để xem màn phụ phản hồi
-                </div>
-                <div class="launcher-apps-grid">
-                  <button class="launcher-app-item" data-launch="chrome">
-                    <div class="launcher-app-icon" id="iconHomeChrome"></div>
-                    <span>Chrome</span>
-                  </button>
-                  <button class="launcher-app-item" data-launch="youtube">
-                    <div class="launcher-app-icon" id="iconHomeYoutube"></div>
-                    <span>YouTube</span>
-                  </button>
-                  <button class="launcher-app-item" data-launch="messenger">
-                    <div class="launcher-app-icon" id="iconHomeMessenger"></div>
-                    <span>Messenger</span>
-                  </button>
-                  <button class="launcher-app-item" data-launch="bank">
-                    <div class="launcher-app-icon" id="iconHomeBank"></div>
-                    <span>Ngân hàng</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="log-panel">
-    <div>
-      <span class="log-badge on" id="statusBadge">11ultra-X: ON</span>
-      <span id="engineLogText" style="margin-left:8px;">Sẵn sàng • Màn phụ đang hiển thị mặc định Xiaomi (Doraemon)</span>
-    </div>
-    <span style="color:#94a3b8;" id="rearStateLabel">Display #2: STOCK (Doraemon)</span>
-  </footer>
+  <div class="back-quick-bar">
+    <button class="mini-btn" id="btnDoubleTapRear">👆 Chạm đúp màn phụ</button>
+    <button class="mini-btn" id="btnTiltRear">📱 Nghiêng máy</button>
+    <button class="mini-btn" id="btnSwitchGif">🎨 Đổi GIF</button>
+  </div>
 
   <script>
     const APPS = {
-      chrome: {
-        name: "Chrome",
-        svg: `<svg width="32" height="32" viewBox="0 0 48 48">
-          <circle cx="24" cy="24" r="21" fill="#FACC15"/>
-          <path d="M24 3A21 21 0 0 1 42.2 13.5H24Z" fill="#EF4444"/>
-          <path d="M5.8 13.5A21 21 0 0 0 21 44.8L30 29Z" fill="#22C55E"/>
-          <circle cx="24" cy="24" r="9.5" fill="#FFFFFF"/>
-          <circle cx="24" cy="24" r="7" fill="#3B82F6"/>
-        </svg>`
-      },
-      youtube: {
-        name: "YouTube",
-        svg: `<svg width="32" height="32" viewBox="0 0 48 48">
-          <rect x="4" y="10" width="40" height="28" rx="8" fill="#EF4444"/>
-          <polygon points="20,17 32,24 20,31" fill="#FFFFFF"/>
-        </svg>`
-      },
-      messenger: {
-        name: "Messenger",
-        svg: `<svg width="32" height="32" viewBox="0 0 48 48">
-          <defs><linearGradient id="msgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00B2FF"/><stop offset="100%" stop-color="#A033FF"/></linearGradient></defs>
-          <path d="M24 5C13 5 4.5 13 4.5 23.2c0 5.6 2.6 10.6 6.8 13.9V44l6.3-3.5c2 .6 4.2.9 6.4.9 11 0 19.5-8 19.5-18.2S35 5 24 5Z" fill="url(#msgG)"/>
-          <path d="M13 27l7.5-8 5.2 4.5L35 18.5l-7.5 8-5.2-4.5Z" fill="#FFFFFF"/>
-        </svg>`
-      },
-      zalo: {
-        name: "Zalo",
-        svg: `<svg width="32" height="32" viewBox="0 0 48 48">
-          <rect x="5" y="5" width="38" height="38" rx="11" fill="#0068FF"/>
-          <text x="24" y="29" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="800" fill="#FFFFFF">Zalo</text>
-        </svg>`
-      },
-      bank: {
-        name: "Ngân hàng",
-        svg: `<svg width="28" height="28" viewBox="0 0 48 48">
-          <rect x="4" y="4" width="40" height="40" rx="11" fill="#0F766E"/>
-          <path d="M24 10L10 18h28L24 10Zm-10 11v11m7-11v11m6-11v11m7-11v11M9 36h30" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-        </svg>`
-      }
+      chrome: { name: "Chrome", svg: `<svg width="32" height="32" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#FACC15"/><path d="M24 3A21 21 0 0 1 42.2 13.5H24Z" fill="#EF4444"/><path d="M5.8 13.5A21 21 0 0 0 21 44.8L30 29Z" fill="#22C55E"/><circle cx="24" cy="24" r="9.5" fill="#FFFFFF"/><circle cx="24" cy="24" r="7" fill="#3B82F6"/></svg>` },
+      youtube: { name: "YouTube", svg: `<svg width="32" height="32" viewBox="0 0 48 48"><rect x="4" y="10" width="40" height="28" rx="8" fill="#EF4444"/><polygon points="20,17 32,24 20,31" fill="#FFFFFF"/></svg>` },
+      messenger: { name: "Messenger", svg: `<svg width="32" height="32" viewBox="0 0 48 48"><defs><linearGradient id="msgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00B2FF"/><stop offset="100%" stop-color="#A033FF"/></linearGradient></defs><path d="M24 5C13 5 4.5 13 4.5 23.2c0 5.6 2.6 10.6 6.8 13.9V44l6.3-3.5c2 .6 4.2.9 6.4.9 11 0 19.5-8 19.5-18.2S35 5 24 5Z" fill="url(#msgG)"/><path d="M13 27l7.5-8 5.2 4.5L35 18.5l-7.5 8-5.2-4.5Z" fill="#FFFFFF"/></svg>` },
+      zalo: { name: "Zalo", svg: `<svg width="32" height="32" viewBox="0 0 48 48"><rect x="5" y="5" width="38" height="38" rx="11" fill="#0068FF"/><text x="24" y="29" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="800" fill="#FFFFFF">Zalo</text></svg>` },
+      facebook: { name: "Facebook", svg: `<svg width="32" height="32" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#1877F2"/><path d="M27.5 25.5h3.5l1-5h-4.5v-2.5c0-1.4.4-2.3 2.3-2.3h2.3v-4.2c-.4-.1-1.9-.2-3.6-.2-3.6 0-6 2.2-6 6.2v3H18v5h4.5V39h5V25.5Z" fill="#FFFFFF"/></svg>` },
+      clock: { name: "Đồng hồ", svg: `<svg width="32" height="32" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#1E293B" stroke="#64748B" stroke-width="2"/><path d="M24 24l-6-8M24 24l9-4" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/><path d="M24 24l6 9" stroke="#EF4444" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="24" r="2.2" fill="#FFFFFF"/></svg>` }
     };
 
-    const GIFS = [
-      "assets/doraemon_126x294_full_canh.gif",
-      "assets/banh_mi_giup_tri_nho_126x294_full_canh.gif"
-    ];
-
-    const state = {
-      masterOn: true,
-      rearMode: "STOCK", // STOCK | APP_ICON | NOTIF | SLEEP
-      prevModeBeforeNotif: "STOCK",
-      stockDoubleTap: true,
-      stockTilt: true,
-      gifIndex: 0,
-      appCycleIndex: 0,
-      timerId: null
-    };
-
+    const GIFS = ["assets/doraemon_126x294_full_canh.gif", "assets/banh_mi_giup_tri_nho_126x294_full_canh.gif"];
+    const state = { masterOn: true, rearMode: "STOCK", prevModeBeforeNotif: "STOCK", stockDoubleTap: true, stockTilt: true, gifIndex: 0, appCycleIndex: 0, timerId: null };
     const el = (id) => document.getElementById(id);
 
-    // Populate launcher app icons
-    el("iconHomeChrome").innerHTML = APPS.chrome.svg;
-    el("iconHomeYoutube").innerHTML = APPS.youtube.svg;
-    el("iconHomeMessenger").innerHTML = APPS.messenger.svg;
-    el("iconHomeBank").innerHTML = APPS.bank.svg;
+    const msgIconEl = el("iconHomeMessenger");
+    if (msgIconEl) msgIconEl.innerHTML = APPS.messenger.svg.replace('width="32" height="32"', 'width="26" height="26"');
 
     function updateClocks() {
       const d = new Date();
-      const hh = String(d.getHours()).padStart(2, "0");
-      const mm = String(d.getMinutes()).padStart(2, "0");
-      const t = `${hh}:${mm}`;
+      const t = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
       el("rearClockTime").textContent = t;
       el("frontClock").textContent = t;
-      el("launcherClock").textContent = t;
     }
     updateClocks();
     setInterval(updateClocks, 15000);
-
-    function log(msg) {
-      el("engineLogText").textContent = msg;
-    }
 
     function flashHint(text) {
       const pill = el("rearHintPill");
@@ -1203,121 +708,56 @@
       setTimeout(() => pill.classList.remove("show"), 950);
     }
 
-    function clearRearTimer() {
-      if (state.timerId) {
-        clearTimeout(state.timerId);
-        state.timerId = null;
-      }
-    }
+    function clearRearTimer() { if (state.timerId) { clearTimeout(state.timerId); state.timerId = null; } }
 
     function setRearMode(mode) {
       state.rearMode = mode;
-      const stock = el("layerStock");
-      const app = el("layerAppIcon");
-      const notif = el("layerNotif");
-      const sleep = el("layerSleep");
-
-      stock.style.opacity = mode === "STOCK" ? "1" : "0";
-      stock.style.transform = mode === "STOCK" ? "translateY(0)" : "scale(0.96)";
-
-      app.style.opacity = mode === "APP_ICON" ? "1" : "0";
-      app.style.pointerEvents = mode === "APP_ICON" ? "auto" : "none";
-      app.style.transform = mode === "APP_ICON" ? "translateY(0)" : "translateY(14px)";
-
-      notif.style.opacity = mode === "NOTIF" ? "1" : "0";
-      notif.style.pointerEvents = mode === "NOTIF" ? "auto" : "none";
-      notif.style.transform = mode === "NOTIF" ? "translateY(0)" : "translateY(-14px)";
-
-      sleep.style.opacity = mode === "SLEEP" ? "1" : "0";
-
-      const names = {
-        STOCK: "Display #2: STOCK (Doraemon)",
-        APP_ICON: "Display #2: APP_ICON (11ultra-X)",
-        NOTIF: "Display #2: PRIORITY_NOTIF",
-        SLEEP: "Display #2: OFF (Sleep)"
-      };
-      el("rearStateLabel").textContent = names[mode];
+      el("layerStock").style.opacity = mode === "STOCK" ? "1" : "0";
+      el("layerAppIcon").style.opacity = mode === "APP_ICON" ? "1" : "0";
+      el("layerAppIcon").style.pointerEvents = mode === "APP_ICON" ? "auto" : "none";
+      el("layerNotif").style.opacity = mode === "NOTIF" ? "1" : "0";
+      el("layerNotif").style.pointerEvents = mode === "NOTIF" ? "auto" : "none";
+      el("layerSleep").style.opacity = mode === "SLEEP" ? "1" : "0";
     }
 
     function renderMasterState() {
       const on = state.masterOn;
-      const hero = el("heroPowerBtn");
-      hero.className = `hero-power-btn ${on ? "on" : "off"}`;
+      el("heroPowerBtn").className = `hero-power-btn ${on ? "on" : "off"}`;
       el("heroPowerTitle").textContent = on ? "11ultra-X ĐANG BẬT" : "11ultra-X ĐANG TẮT";
-      el("heroPowerSub").textContent = on
-        ? "Chạm để TẮT hết & trả màn phụ mặc định"
-        : "Chạm để BẬT (đồng bộ nút ngoài màn hình)";
-
+      el("heroPowerSub").textContent = on ? "Chạm để TẮT hết & trả màn phụ mặc định" : "Chạm để BẬT (đồng bộ nút ngoài màn hình)";
       el("headerLiveDot").style.opacity = on ? "1" : "0";
       el("isolatedNotice").style.display = on ? "none" : "block";
       el("inAppFeatures").style.display = on ? "flex" : "none";
-
-      // Sync 1x1 Home Widget
       el("widgetPowerSvg").innerHTML = on
-        ? `<circle cx="24" cy="24" r="20" fill="#10B981" fill-opacity="0.92"/>
-           <path d="M24 14v9" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
-           <path d="M17.5 18.2a9 9 0 1 0 13 0" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>`
-        : `<circle cx="24" cy="24" r="20" fill="#475569" fill-opacity="0.88"/>
-           <path d="M24 14v9" stroke="#E2E8F0" stroke-width="3.2" stroke-linecap="round"/>
-           <path d="M17.5 18.2a9 9 0 1 0 13 0" fill="none" stroke="#E2E8F0" stroke-width="3.2" stroke-linecap="round"/>`;
-
-      const badge = el("statusBadge");
-      badge.className = `log-badge ${on ? "on" : "off"}`;
-      badge.textContent = on ? "11ultra-X: ON" : "11ultra-X: OFF";
+        ? `<circle cx="24" cy="24" r="20" fill="#10B981"/><path d="M24 13v10" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/><path d="M17.2 17.6a9.5 9.5 0 1 0 13.6 0" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>`
+        : `<circle cx="24" cy="24" r="20" fill="#475569"/><path d="M24 13v10" stroke="#E2E8F0" stroke-width="3.2" stroke-linecap="round"/><path d="M17.2 17.6a9.5 9.5 0 1 0 13.6 0" fill="none" stroke="#E2E8F0" stroke-width="3.2" stroke-linecap="round"/>`;
     }
 
-    function toggleMaster(source) {
+    function toggleMaster() {
       clearRearTimer();
       state.masterOn = !state.masterOn;
       renderMasterState();
-      if (!state.masterOn) {
-        setRearMode("STOCK");
-        flashHint("Mặc định");
-        log(`Đã TẮT từ ${source} — Cô lập hoàn toàn, trả màn phụ về mặc định Xiaomi (Doraemon).`);
-      } else {
-        setRearMode("STOCK");
-        flashHint("Đã BẬT");
-        log(`Đã BẬT 11ultra-X từ ${source} — Shizuku sẵn sàng điều khiển màn phụ.`);
-      }
+      setRearMode("STOCK");
+      flashHint(state.masterOn ? "Đã BẬT" : "Mặc định");
     }
 
     function showAppIcon(appKey, durationMs = 6000) {
-      if (!state.masterOn) {
-        flashHint("Đang OFF");
-        log("11ultra-X đang TẮT — không can thiệp khi mở app (chỉ chạy mặc định Xiaomi).");
-        return;
-      }
+      if (!state.masterOn) { flashHint("Đang OFF"); return; }
       clearRearTimer();
       const app = APPS[appKey];
       el("rearAppSvg").innerHTML = app.svg;
       el("rearAppLabel").textContent = app.name;
       setRearMode("APP_ICON");
-      log(`Đang hiện icon ${app.name} trên Display #2 (6s). Vuốt lên mũi tên ^ để về mặc định.`);
-      state.timerId = setTimeout(() => {
-        setRearMode("STOCK");
-        log(`Hết thời gian hiện icon ${app.name} — tự trả về màn phụ mặc định Xiaomi.`);
-      }, durationMs);
+      state.timerId = setTimeout(() => setRearMode("STOCK"), durationMs);
     }
 
     function showPriorityNotif() {
-      if (!state.masterOn) {
-        flashHint("Đang OFF");
-        log("11ultra-X đang TẮT — thông báo do hệ thống Xiaomi mặc định xử lý.");
-        return;
-      }
+      if (!state.masterOn) { flashHint("Đang OFF"); return; }
       clearRearTimer();
       state.prevModeBeforeNotif = state.rearMode === "NOTIF" ? "STOCK" : state.rearMode;
       el("notifAppSvg").innerHTML = APPS.messenger.svg.replace('width="32" height="32"', 'width="22" height="22"');
-      el("notifAppName").textContent = "Messenger";
-      el("notifTitle").textContent = "Bạn có tin nhắn mới";
-      el("notifBody").textContent = "Thông báo ưu tiên hiển thị mọi lúc!";
       setRearMode("NOTIF");
-      log("Ưu tiên chuyển cảnh sang Thông báo màn phụ (5s) — hết giờ sẽ chuyển về trạng thái cũ.");
-      state.timerId = setTimeout(() => {
-        const backTo = state.prevModeBeforeNotif === "APP_ICON" ? "APP_ICON" : "STOCK";
-        setRearMode(backTo);
-        log("Đã chuyển cảnh thông báo trở về trạng thái trước đó.");
-      }, 5000);
+      state.timerId = setTimeout(() => setRearMode(state.prevModeBeforeNotif === "APP_ICON" ? "APP_ICON" : "STOCK"), 5000);
     }
 
     function swipeUpToStock() {
@@ -1325,156 +765,55 @@
         clearRearTimer();
         setRearMode("STOCK");
         flashHint("↑ Mặc định");
-        log("Đã vuốt lên mũi tên ^ — chuyển cảnh về màn phụ mặc định Xiaomi.");
       }
     }
 
-    // Tabs on Front Phone
-    el("tabAppBtn").addEventListener("click", () => {
-      el("tabAppBtn").classList.add("active");
-      el("tabHomeBtn").classList.remove("active");
-      el("viewInApp").style.display = "flex";
+    el("openUltraAppBtn").addEventListener("click", () => {
       el("viewLauncher").style.display = "none";
+      el("viewInApp").style.display = "flex";
+      el("frontStatusBar").classList.add("dark");
     });
-    el("tabHomeBtn").addEventListener("click", () => {
-      el("tabHomeBtn").classList.add("active");
-      el("tabAppBtn").classList.remove("active");
-      el("viewLauncher").style.display = "flex";
+    const closeApp = () => {
       el("viewInApp").style.display = "none";
-    });
+      el("viewLauncher").style.display = "block";
+      el("frontStatusBar").classList.remove("dark");
+    };
+    el("backToHomeBtn").addEventListener("click", closeApp);
+    el("gestureBackHome").addEventListener("click", closeApp);
+    el("heroPowerBtn").addEventListener("click", toggleMaster);
+    el("widgetPowerBtn").addEventListener("click", toggleMaster);
+    el("btnRestoreStock").addEventListener("click", () => { clearRearTimer(); setRearMode("STOCK"); flashHint("Khôi phục"); });
+    el("widgetWakeBtn").addEventListener("click", () => { clearRearTimer(); setRearMode("STOCK"); flashHint("Khôi phục"); });
 
-    // Master buttons (In-App + 1x1 Widget synced)
-    el("heroPowerBtn").addEventListener("click", () => toggleMaster("Nút Bật/Tắt lớn"));
-    el("widgetPowerBtn").addEventListener("click", () => toggleMaster("Widget 1×1"));
-
-    // Restore stock rear screen
-    el("btnRestoreStock").addEventListener("click", () => {
-      clearRearTimer();
-      setRearMode("STOCK");
-      flashHint("Khôi phục");
-      log("Đã đánh thức & khôi phục màn phụ mặc định Xiaomi.");
-    });
-    el("widgetWakeBtn").addEventListener("click", () => {
-      clearRearTimer();
-      setRearMode("STOCK");
-      flashHint("Khôi phục");
-      log("Widget Khôi phục: Đã đánh thức màn phụ mặc định Xiaomi (Doraemon).");
-    });
-
-    // Test icon cycle & chips
     const appKeys = ["chrome", "youtube", "messenger", "zalo"];
-    el("btnTestIconCycle").addEventListener("click", () => {
-      const k = appKeys[state.appCycleIndex % appKeys.length];
-      state.appCycleIndex++;
-      showAppIcon(k);
-    });
-    document.querySelectorAll(".app-chip").forEach((btn) => {
-      btn.addEventListener("click", () => showAppIcon(btn.dataset.app));
-    });
-
-    // Launcher app taps
-    document.querySelectorAll("[data-launch]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.dataset.launch;
-        if (key === "bank") {
-          if (state.masterOn) {
-            state.masterOn = false;
-            clearRearTimer();
-            renderMasterState();
-            setRearMode("STOCK");
-            flashHint("Tự OFF");
-            log("Mở app Ngân hàng → Tự động TẮT 11ultra-X, ngắt debug & trả màn phụ về mặc định!");
-          } else {
-            log("Mở app Ngân hàng → 11ultra-X đang OFF sẵn, giao dịch an toàn.");
-          }
-        } else {
-          showAppIcon(key);
-        }
-      });
-    });
-
-    // Test notification
+    el("btnTestIconCycle").addEventListener("click", () => { showAppIcon(appKeys[state.appCycleIndex++ % appKeys.length]); });
+    document.querySelectorAll(".app-chip").forEach((b) => b.addEventListener("click", () => showAppIcon(b.dataset.app)));
+    document.querySelectorAll("[data-launch]").forEach((b) => b.addEventListener("click", () => showAppIcon(b.dataset.launch)));
     el("btnTestNotif").addEventListener("click", showPriorityNotif);
+    el("swDoubleTap").addEventListener("click", () => { state.stockDoubleTap = !state.stockDoubleTap; el("swDoubleTap").classList.toggle("on", state.stockDoubleTap); });
+    el("swTilt").addEventListener("click", () => { state.stockTilt = !state.stockTilt; el("swTilt").classList.toggle("on", state.stockTilt); });
 
-    // Stock sensor toggles
-    el("swDoubleTap").addEventListener("click", () => {
-      state.stockDoubleTap = !state.stockDoubleTap;
-      el("swDoubleTap").classList.toggle("on", state.stockDoubleTap);
-      log(`Cảm biến mặc định: Chạm đúp để đánh thức = ${state.stockDoubleTap ? "BẬT" : "TẮT"}`);
-    });
-    el("swTilt").addEventListener("click", () => {
-      state.stockTilt = !state.stockTilt;
-      el("swTilt").classList.toggle("on", state.stockTilt);
-      log(`Cảm biến mặc định: Nghiêng để sáng = ${state.stockTilt ? "BẬT" : "TẮT"}`);
-    });
-
-    // Rear screen interactions: Double-tap + Swipe-up chevron
     let lastTap = 0;
     function handleRearDoubleTap() {
       if (state.rearMode === "SLEEP") {
-        if (!state.stockDoubleTap) {
-          flashHint("Đang tắt chạm đúp");
-          log("Không sáng vì cảm biến Chạm đúp mặc định đang tắt.");
-          return;
-        }
-        setRearMode("STOCK");
-        flashHint("Đánh thức");
-        log("Chạm đúp màn phụ → Sáng màn hình mặc định Xiaomi (Doraemon).");
+        if (!state.stockDoubleTap) { flashHint("Đang tắt chạm đúp"); return; }
+        setRearMode("STOCK"); flashHint("Đánh thức");
       } else if (state.rearMode === "APP_ICON" || state.rearMode === "NOTIF") {
-        clearRearTimer();
-        flashHint("+15 giây");
-        log("Chạm đúp khi đang hiện nội dung → Gia hạn sáng thêm +15 giây.");
+        clearRearTimer(); flashHint("+15 giây");
         state.timerId = setTimeout(() => setRearMode("STOCK"), 15000);
-      } else {
-        setRearMode("SLEEP");
-        log("Chạm đúp lần nữa → Tắt màn phụ (Sleep). Chạm đúp lại để đánh thức.");
-      }
+      } else { setRearMode("SLEEP"); }
     }
-
     el("rearTouchArea").addEventListener("click", (e) => {
-      if (e.target.closest(".swipe-up-chevron")) {
-        swipeUpToStock();
-        return;
-      }
+      if (e.target.closest(".swipe-up-chevron")) { swipeUpToStock(); return; }
       const now = Date.now();
-      if (now - lastTap < 350) {
-        handleRearDoubleTap();
-        lastTap = 0;
-      } else {
-        lastTap = now;
-      }
+      if (now - lastTap < 350) { handleRearDoubleTap(); lastTap = 0; } else { lastTap = now; }
     });
-
-    // Touch / drag swipe-up detection on rear screen
     let startY = null;
     el("rearTouchArea").addEventListener("pointerdown", (e) => { startY = e.clientY; });
-    el("rearTouchArea").addEventListener("pointerup", (e) => {
-      if (startY !== null && startY - e.clientY > 22) {
-        swipeUpToStock();
-      }
-      startY = null;
-    });
-
+    el("rearTouchArea").addEventListener("pointerup", (e) => { if (startY !== null && startY - e.clientY > 22) swipeUpToStock(); startY = null; });
     el("btnDoubleTapRear").addEventListener("click", handleRearDoubleTap);
-    el("btnTiltRear").addEventListener("click", () => {
-      if (!state.stockTilt) {
-        flashHint("Đang tắt nghiêng");
-        log("Nghiêng máy: cảm biến mặc định đang tắt.");
-        return;
-      }
-      clearRearTimer();
-      setRearMode("STOCK");
-      flashHint("Nghiêng sáng");
-      log("Nghiêng máy → Màn phụ mặc định Xiaomi (Doraemon) tự động sáng.");
-    });
-
-    el("btnSwitchGif").addEventListener("click", () => {
-      state.gifIndex = (state.gifIndex + 1) % GIFS.length;
-      el("doraemonGif").src = GIFS[state.gifIndex];
-      setRearMode("STOCK");
-      flashHint("Đổi GIF");
-      log(`Đã đổi hình nền GIF Doraemon mặc định (#${state.gifIndex + 1}).`);
-    });
+    el("btnTiltRear").addEventListener("click", () => { if (!state.stockTilt) { flashHint("Đang tắt nghiêng"); return; } clearRearTimer(); setRearMode("STOCK"); flashHint("Nghiêng sáng"); });
+    el("btnSwitchGif").addEventListener("click", () => { state.gifIndex = (state.gifIndex + 1) % GIFS.length; el("doraemonGif").src = GIFS[state.gifIndex]; setRearMode("STOCK"); flashHint("Đổi GIF"); });
 
     renderMasterState();
     setRearMode("STOCK");

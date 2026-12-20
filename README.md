@@ -4,33 +4,15 @@ Bộ công cụ điều khiển và mở rộng màn hình phụ (`126 × 294`) 
 
 **Nguyên tắc cốt lõi:** Khi **BẬT (ON)**, `11ultra-X` chạy song song với màn hình phụ mặc định (`com.xiaomi.misubscreenui`) để bổ sung tính năng thông minh. Khi **TẮT (OFF)**, ứng dụng **cô lập hoàn toàn 100%** và trả nguyên quyền điều khiển, cảm biến chạm đúp/nghiêng về cho màn phụ mặc định Xiaomi.
 
-[![Chạy mô phỏng 2D tương tác](https://img.shields.io/badge/M%C3%B4%20ph%E1%BB%8Fng%202D-Th%E1%BB%AD%20t%C6%B0%C6%A1ng%20t%C3%A1c%20tr%E1%BB%B1c%20ti%E1%BA%BFp-10B981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://ducmanh-jr.github.io/11ultra-X/)
+[![Xem mô phỏng](https://img.shields.io/badge/Xem%20m%C3%B4%20ph%E1%BB%8Fng-T%C6%B0%C6%A1ng%20t%C3%A1c%20tr%E1%BB%B1c%20ti%E1%BA%BFp-10B981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://ducmanh-jr.github.io/11ultra-X/)
 [![Tải APK mới nhất](https://img.shields.io/badge/T%E1%BA%A3i%20APK-11ultra--X%20v3.0.7-3482FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ducmanh-jr/11ultra-X/releases/latest/download/11ultra-X-release.apk)
 [![Phiên bản mới nhất](https://img.shields.io/github/v/release/ducmanh-jr/11ultra-X?label=Phiên%20bản&style=for-the-badge&color=0F172A)](https://github.com/ducmanh-jr/11ultra-X/releases)
 
 ---
 
-## Mô hình 2D Tương tác (Mặt lưng & Mặt trước Mi 11 Ultra)
-
-> **Chạm vào mô hình bên dưới để mở trang mô phỏng 2D trực tiếp:** bấm trực tiếp nút trên **Mặt trước (bên phải)** hoặc **Widget 1×1**, và chạm đúp / vuốt lên trên **Màn hình phụ Mặt lưng (bên trái)**!
-
-<p align="center">
-  <a href="https://ducmanh-jr.github.io/11ultra-X/">
-    <img src="docs/assets/hero-dual-phones.svg" alt="Mô hình 2D Mi 11 Ultra Mặt lưng và Mặt trước 11ultra-X" width="100%" />
-  </a>
-</p>
-
-<details>
-<summary><b>Xem nhanh ảnh GIF thực tế trên màn hình phụ 126×294 (Doraemon)</b></summary>
-<br />
-<p align="center">
-  <img src="docs/assets/doraemon_126x294_full_canh.gif" alt="Doraemon 126x294" width="126" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/assets/banh_mi_giup_tri_nho_126x294_full_canh.gif" alt="Bánh mì giúp trí nhớ 126x294" width="126" />
-</p>
-</details>
-
----
+<table>
+<tr>
+<td width="62%" valign="top">
 
 ## Tính năng chính (v3.0.7)
 
@@ -45,6 +27,15 @@ Bộ công cụ điều khiển và mở rộng màn hình phụ (`126 × 294`) 
   - **Mũi tên `˄` & Vuốt lên** để chuyển cảnh trượt lên mượt mà về màn hình phụ mặc định Xiaomi.
 - **Thông báo màn phụ ưu tiên (`RearNotificationService`):** Tự động chuyển cảnh hiển thị thông báo mới trên mọi trạng thái rồi chuyển cảnh trả về màn trước đó; khi `OFF` không can thiệp thông báo gốc Xiaomi.
 - **Quét khóa cảm biến (Chẩn đoán hệ thống):** Sao chép toàn bộ trạng thái app, quyền, `Display #2`, `misubscreenui` và `settings` chỉ với 1 chạm.
+
+</td>
+<td width="38%" valign="top" align="center">
+
+<img src="11ultra-X-GIFs/mi11ultra-back-doraemon.gif" alt="Xiaomi Mi 11 Ultra Đen Gốm chạy GIF Doraemon" width="240" />
+
+</td>
+</tr>
+</table>
 
 ### 2. Shizuku & 2 Tiện ích 1×1 trong suốt (`Shizuku`)
 - **Không cần Root:** Kết nối qua **Shizuku** (`moe.shizuku.privileged.api`) hoặc tự động dùng Root nếu có.
