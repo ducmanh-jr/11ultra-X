@@ -40,11 +40,17 @@ class RearAppIconActivity : ComponentActivity() {
         const val EXTRA_IS_HOME = "is_home"
         const val EXTRA_NOTIF_TITLE = "notif_title"
         const val EXTRA_NOTIF_TEXT = "notif_text"
+        const val EXTRA_RETURN_TO_STOCK = "return_to_stock"
+
+        @Volatile
+        var isShowingOnRear: Boolean = false
     }
 
     private var actualDisplayId: Int = Display.DEFAULT_DISPLAY
     private var rejectedDefaultDisplay = false
     private var isClosing = false
+    private var returnToStockOnClose = false
+    private var handledSwipeRestore = false
 
     private lateinit var rootContainer: FrameLayout
     private lateinit var contentColumn: LinearLayout
@@ -117,6 +123,7 @@ class RearAppIconActivity : ComponentActivity() {
             return
         }
         applyImmersiveFullscreen()
+        isShowingOnRear = true
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -127,6 +134,7 @@ class RearAppIconActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        isShowingOnRear = false
         autoCloseJob?.cancel()
         super.onDestroy()
     }
@@ -269,6 +277,8 @@ class RearAppIconActivity : ComponentActivity() {
         currentDurationMs = durationMs
         val notifTitle = intent?.getStringExtra(EXTRA_NOTIF_TITLE)?.trim().orEmpty()
         val notifText = intent?.getStringExtra(EXTRA_NOTIF_TEXT)?.trim().orEmpty()
+        returnToStockOnClose = intent?.getBooleanExtra(EXTRA_RETURN_TO_STOCK, false) ?: false
+        handledSwipeRestore = false
         val isNotifMode = notifTitle.isNotEmpty() || notifText.isNotEmpty()
 
         val iconParams = iconView.layoutParams as LinearLayout.LayoutParams
@@ -355,6 +365,7 @@ class RearAppIconActivity : ComponentActivity() {
     private fun dismissToStockSubscreen() {
         if (isClosing || isFinishing) return
         isClosing = true
+        handledSwipeRestore = true
         autoCloseJob?.cancel()
         RearDisplayEngine.restoreStockSubscreenAsync()
         if (!::contentColumn.isInitialized) {
@@ -392,6 +403,10 @@ class RearAppIconActivity : ComponentActivity() {
     }
 
     private fun closeWithoutTransition() {
+        isShowingOnRear = false
+        if (!rejectedDefaultDisplay && !handledSwipeRestore && actualDisplayId > Display.DEFAULT_DISPLAY) {
+            RearDisplayEngine.onRearIconClosed(actualDisplayId, returnToStockOnClose)
+        }
         finishAndRemoveTask()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)

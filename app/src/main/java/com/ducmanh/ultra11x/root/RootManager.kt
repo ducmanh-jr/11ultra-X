@@ -193,7 +193,8 @@ object RootManager {
         sessionId: Long,
         isHome: Boolean,
         notifTitle: String? = null,
-        notifText: String? = null
+        notifText: String? = null,
+        returnToStock: Boolean = false
     ): RootResult {
         if (rearDisplayId <= 0) {
             return RootResult(false, -1, "Từ chối mở trên displayId=$rearDisplayId (màn chính)")
@@ -213,6 +214,7 @@ object RootManager {
             if (!notifText.isNullOrBlank()) {
                 append(" --es notif_text ").append(shellQuote(notifText))
             }
+            append(" --ez return_to_stock ").append(returnToStock)
         }
         return run(
             "am start -W --display $rearDisplayId -n $appPackage/.display.RearAppIconActivity " +

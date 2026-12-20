@@ -382,6 +382,7 @@ object RearDisplayEngine {
         val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
         val rearDisplayOn = target != null &&
             displayManager.getDisplay(target.displayId)?.state == Display.STATE_ON
+        val wasStockShowing = rearDisplayOn && !RearAppIconActivity.isShowingOnRear
         val mainScreenOn = powerManager.isInteractive
 
         // Rule V2: When main screen is OFF/locked AND rear screen is idle (OFF),
@@ -412,7 +413,7 @@ object RearDisplayEngine {
                 bypassThrottle = true,
                 notifTitle = displayTitle,
                 notifText = displayText,
-                returnToStockOnFinish = rearDisplayOn
+                returnToStockOnFinish = wasStockShowing
             )
         }
     }
@@ -542,6 +543,20 @@ object RearDisplayEngine {
                     centerX = mode.physicalWidth / 2,
                     centerY = mode.physicalHeight / 2
                 )
+            }
+        }
+    }
+
+    fun onRearIconClosed(rearDisplayId: Int, returnToStock: Boolean) {
+        if (!initialized || rearDisplayId <= 0) return
+        if (!RearHubRepository.config.value.masterEnabled) return
+        scope.launch {
+            if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
+                if (returnToStock) {
+                    RootManager.switchToStockSubscreenQuick(rearDisplayId)
+                } else {
+                    RootManager.triggerXiaomiSubscreenTimeOff()
+                }
             }
         }
     }
@@ -1062,7 +1077,8 @@ object RearDisplayEngine {
             sessionId = now,
             isHome = isHome,
             notifTitle = notifTitle,
-            notifText = notifText
+            notifText = notifText,
+            returnToStock = returnToStockOnFinish
         )
 
         if (!launchRes.ok || launchRes.output.contains("Error:", ignoreCase = true)) {
@@ -1097,17 +1113,7 @@ object RearDisplayEngine {
         }
 
         restoreStockJob?.cancel()
-        val rearId = target.displayId
-        restoreStockJob = scope.launch {
-            delay(safeDurationSec * 1000L + 350L)
-            if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
-                if (returnToStockOnFinish) {
-                    RootManager.switchToStockSubscreenQuick(rearId)
-                } else {
-                    RootManager.triggerXiaomiSubscreenTimeOff()
-                }
-            }
-        }
+        restoreStockJob = null
     }
 
     private suspend fun wakeRearScreen(reason: String): Boolean {
