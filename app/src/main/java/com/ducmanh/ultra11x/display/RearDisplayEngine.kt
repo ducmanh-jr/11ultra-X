@@ -617,12 +617,10 @@ object RearDisplayEngine {
         stopRearOverrides()
         delay(250L)
 
-        // Ensure stock Xiaomi subscreen schedule, switch, double-tap & tilt stay ON BEFORE turning off debugging
+        // Reset subscreen_switch (0 -> 1) so Xiaomi's ContentObserver re-registers double-tap & tilt sensors
         if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
             try {
-                RootManager.setStockSubscreenBool("subscreen_switch", true)
-                RootManager.setStockSubscreenBool("subscreen_gesture_wakeup", true)
-                RootManager.setStockSubscreenBool("sub_screen_face_up", true)
+                RootManager.resetStockSubscreenSensors()
                 RootManager.triggerXiaomiSubscreenTimeOn()
             } catch (_: Exception) {
             }

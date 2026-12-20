@@ -127,6 +127,16 @@ object RootManager {
         return run("settings put system $key $v")
     }
 
+    suspend fun resetStockSubscreenSensors(): RootResult {
+        return run(
+            "settings put system subscreen_switch 0; " +
+                "sleep 0.25; " +
+                "settings put system subscreen_switch 1; " +
+                "settings put system subscreen_gesture_wakeup 1; " +
+                "settings put system sub_screen_face_up 1"
+        )
+    }
+
     suspend fun triggerXiaomiSubscreenTimeOn(): RootResult {
         return run(
             "am broadcast -a subscreen.action.intent.SUB_SCREEN_TIME_ON " +
