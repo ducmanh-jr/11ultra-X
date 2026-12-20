@@ -285,7 +285,7 @@ object RootManager {
                 "echo \"[display2_top]\"; " +
                 "dumpsys activity activities | grep -A 8 'Display #2' | head -n 12 || true; " +
                 "echo \"[subscreen_pkg]\"; " +
-                "dumpsys package com.xiaomi.misubscreenui | grep -iE 'User 0:|enabled=|stopped=|installed=|SubScreenMainActivity|LightNotificationService' | head -n 20 || true; " +
+                "dumpsys package com.xiaomi.misubscreenui | grep -iE 'Action:|SubScreenMainActivity|LightDeviceStatusReceiver|LightNotificationService|User 0:|enabled=|stopped=' | head -n 30 || true; " +
                 "echo \"[app_services]\"; " +
                 "dumpsys activity services com.ducmanh.ultra11x | grep -iE 'ServiceRecord|app=|isForeground=|RearKeepAliveService' | head -n 15 || true; " +
                 "dumpsys activity services com.xiaomi.misubscreenui | grep -iE 'ServiceRecord|app=|LightNotificationService' | head -n 10 || true"
