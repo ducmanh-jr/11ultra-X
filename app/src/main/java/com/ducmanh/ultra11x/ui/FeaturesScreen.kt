@@ -4,22 +4,35 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -83,6 +96,7 @@ fun FeaturesScreen(
     val stockGestureWakeup by RearHubRepository.stockGestureWakeup.collectAsState()
     val stockFaceUpWakeup by RearHubRepository.stockFaceUpWakeup.collectAsState()
     val lastRawError by RearHubRepository.lastRawError.collectAsState()
+    val bankActionBusy by RearHubRepository.bankActionBusy.collectAsState()
 
     val isPrivileged = shizukuState == ShizukuState.READY || rootReady
     val isMasterOn = config.masterEnabled && !devStatus.isBankSafe
@@ -357,12 +371,17 @@ fun FeaturesScreen(
         }
 
         item {
-            HyperOsToggleRow(
-                title = if (isMasterOn) "11ultra-X đang ON" else "11ultra-X đang OFF",
-                checked = isMasterOn,
-                dimmed = !isMasterOn,
-                onCheckedChange = { enable ->
-                    if (enable) {
+            MasterPowerHeroButton(
+                isOn = isMasterOn,
+                busy = bankActionBusy,
+                onClick = {
+                    if (isMasterOn) {
+                        RearDisplayEngine.activateBankModeAsync(
+                            onFallbackOpenDevOptions = {
+                                PermissionNavigator.openDeveloperOptions(context)
+                            }
+                        )
+                    } else {
                         RearDisplayEngine.enableDebuggingAsync(
                             onSuccessOpenShizuku = {
                                 if (shizukuState != ShizukuState.READY) {
@@ -371,12 +390,6 @@ fun FeaturesScreen(
                             },
                             onFallbackOpenDevOptions = {
                                 showShizukuGuide = true
-                            }
-                        )
-                    } else {
-                        RearDisplayEngine.activateBankModeAsync(
-                            onFallbackOpenDevOptions = {
-                                PermissionNavigator.openDeveloperOptions(context)
                             }
                         )
                     }
@@ -386,26 +399,23 @@ fun FeaturesScreen(
 
         if (!isMasterOn) {
             item {
-                HyperOsActionRow(
-                    title = "Đang dùng mặc định Xiaomi",
-                    actionLabel = "Bật ngay",
-                    primary = true,
-                    onAction = {
-                        RearDisplayEngine.enableDebuggingAsync(
-                            onSuccessOpenShizuku = {
-                                if (shizukuState != ShizukuState.READY) {
-                                    ShizukuBridge.openOrInstallShizuku(context)
-                                }
-                            },
-                            onFallbackOpenDevOptions = {
-                                showShizukuGuide = true
-                            }
-                        )
-                    }
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(HyperOsColors.SurfaceHint)
+                        .padding(horizontal = 18.dp, vertical = 16.dp)
+                ) {
+                    Text(
+                        text = "Đã cô lập hoàn toàn • Màn phụ đang chạy 100% mặc định Xiaomi. Mọi tính năng và quyền điều khiển của 11ultra-X đều đang tắt.",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = HyperOsColors.TextSecondary
+                    )
+                }
             }
-        }
-
+        } else {
         item {
             HyperOsActionRow(
                 title = "Màn phụ mặc định",
@@ -662,8 +672,101 @@ fun FeaturesScreen(
                 }
             )
         }
+        } // end if (isMasterOn)
 
         item { Spacer(Modifier.height(20.dp)) }
+    }
+}
+
+@Composable
+private fun MasterPowerHeroButton(
+    isOn: Boolean,
+    busy: Boolean,
+    onClick: () -> Unit
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (isOn) HyperOsColors.Accent else HyperOsColors.SoftFill,
+        animationSpec = tween(durationMillis = 220),
+        label = "masterBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isOn) Color.White else HyperOsColors.TextPrimary,
+        animationSpec = tween(durationMillis = 220),
+        label = "masterFg"
+    )
+    val subColor by animateColorAsState(
+        targetValue = if (isOn) Color.White.copy(alpha = 0.85f) else HyperOsColors.TextSecondary,
+        animationSpec = tween(durationMillis = 220),
+        label = "masterSub"
+    )
+    val badgeBg = if (isOn) Color.White.copy(alpha = 0.22f) else Color.White
+    val badgeTint = if (isOn) Color.White else HyperOsColors.TextPrimary
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .heightIn(min = 104.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(containerColor)
+            .then(
+                if (!isOn) {
+                    Modifier.border(
+                        BorderStroke(1.dp, Color(0xFFE2E6ED)),
+                        RoundedCornerShape(26.dp)
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(enabled = !busy, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (isOn) "11ultra-X ĐANG BẬT" else "11ultra-X ĐANG TẮT",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.3).sp,
+                color = contentColor
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = when {
+                    busy -> "Đang chuyển trạng thái..."
+                    isOn -> "Chạm để TẮT hết & trả màn phụ mặc định"
+                    else -> "Chạm để BẬT (đồng bộ với nút ngoài màn hình)"
+                },
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                color = subColor
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(badgeBg),
+            contentAlignment = Alignment.Center
+        ) {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.5.dp,
+                    color = badgeTint
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.PowerSettingsNew,
+                    contentDescription = if (isOn) "Tắt 11ultra-X" else "Bật 11ultra-X",
+                    tint = badgeTint,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        }
     }
 }
 

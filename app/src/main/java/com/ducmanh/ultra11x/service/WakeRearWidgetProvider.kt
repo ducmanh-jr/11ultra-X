@@ -16,6 +16,7 @@ import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.root.RootManager
 import com.ducmanh.ultra11x.shizuku.ShizukuBridge
+import com.ducmanh.ultra11x.shizuku.ShizukuState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -119,6 +120,14 @@ class WakeRearWidgetProvider : AppWidgetProvider() {
         scope.launch {
             try {
                 withTimeoutOrNull(8_000L) {
+                    if (!ShizukuBridge.isReady() && !RootManager.isSuBinaryPresent()) {
+                        repeat(12) {
+                            if (ShizukuBridge.refreshState() == ShizukuState.READY || ShizukuBridge.isReady()) {
+                                return@repeat
+                            }
+                            delay(100L)
+                        }
+                    }
                     val hasPrivilege = ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()
                     if (!hasPrivilege) {
                         Toast.makeText(

@@ -150,9 +150,14 @@ object RearDisplayEngine {
         configJob = scope.launch {
             RearHubRepository.config.collect { cfg ->
                 evaluateAppWatcher(cfg)
-                if (!cfg.keepAwakeEnforced) {
+                if (!cfg.masterEnabled || !cfg.keepAwakeEnforced) {
                     keepAwakeJob?.cancel()
                     keepAwakeJob = null
+                }
+                if (!cfg.masterEnabled) {
+                    restoreStockJob?.cancel()
+                    restoreStockJob = null
+                    RearHubRepository.requestDismissIcon()
                 }
             }
         }
@@ -612,10 +617,27 @@ object RearDisplayEngine {
 
     suspend fun activateBankMode(reason: String = "Thủ công"): Boolean = debugToggleMutex.withLock {
         if (!initialized) return@withLock false
+        RearHubRepository.setBankActionBusy(true)
+        try {
         RearHubRepository.updateConfig { it.copy(masterEnabled = false) }
         evaluateAppWatcher(RearHubRepository.config.value)
         stopRearOverrides()
+        BankModeWidgetProvider.updateAll(appContext)
         delay(250L)
+
+        val before = PermissionNavigator.readDevDebugStatus(appContext)
+        RearHubRepository.setDevDebugStatus(before)
+
+        // If app process was cold-started by Widget/Tile, wait briefly for Shizuku UserService to bind
+        // BEFORE turning off debugging so resetStockSubscreenSensors() always runs!
+        if (!before.isBankSafe && !ShizukuBridge.isReady() && !RootManager.isSuBinaryPresent()) {
+            repeat(12) {
+                if (ShizukuBridge.refreshState() == ShizukuState.READY || ShizukuBridge.isReady()) {
+                    return@repeat
+                }
+                delay(100L)
+            }
+        }
 
         // Reset subscreen_switch (0 -> 1) so Xiaomi's ContentObserver re-registers double-tap & tilt sensors
         if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
@@ -626,8 +648,6 @@ object RearDisplayEngine {
             }
         }
 
-        val before = PermissionNavigator.readDevDebugStatus(appContext)
-        RearHubRepository.setDevDebugStatus(before)
         if (before.isBankSafe) {
             BankModeWidgetProvider.updateAll(appContext)
             RearHubRepository.setStatusLog("✓ Gỡ lỗi USB & Wi-Fi đã tắt sẵn — An toàn vào Ngân hàng.")
@@ -685,10 +705,15 @@ object RearDisplayEngine {
             RearHubRepository.emitBankBlock(BankBlockReason.NEED_MIUI_SECURITY_SETTING)
         }
         return@withLock false
+        } finally {
+            RearHubRepository.setBankActionBusy(false)
+        }
     }
 
     suspend fun enableDebuggingForUltra(): Boolean = debugToggleMutex.withLock {
         if (!initialized) return@withLock false
+        RearHubRepository.setBankActionBusy(true)
+        try {
         val wifiConnected = PermissionNavigator.isWifiConnected(appContext)
         val hasSu = RootManager.isSuBinaryPresent()
         // Rule V3: Without Wi-Fi (and without Root), stay OFF and clearly require Wi-Fi
@@ -765,6 +790,9 @@ object RearDisplayEngine {
         RearHubRepository.setBankActionFeedback(missing)
         RearHubRepository.showNotice(missing, isError = true, copyText = errDetail ?: missing)
         return@withLock false
+        } finally {
+            RearHubRepository.setBankActionBusy(false)
+        }
     }
 
     fun enableDebuggingAsync(
