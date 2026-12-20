@@ -240,6 +240,21 @@ class RearAppIconActivity : ComponentActivity() {
                 Gravity.CENTER
             )
         )
+        val swipeHint = TextView(this).apply {
+            text = "˄"
+            setTextColor(Color.parseColor("#88FFFFFF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 6)
+        }
+        rootContainer.addView(
+            swipeHint,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            )
+        )
         setContentView(rootContainer)
     }
 
@@ -317,7 +332,7 @@ class RearAppIconActivity : ComponentActivity() {
     private fun extendDisplayTimeout() {
         if (isClosing || isFinishing) return
         autoCloseJob?.cancel()
-        val extraMs = currentDurationMs.coerceAtLeast(8_000L)
+        val extraMs = (currentDurationMs + 15_000L).coerceAtMost(30_000L)
         contentColumn.animate()
             .scaleX(1.06f)
             .scaleY(1.06f)
@@ -330,7 +345,7 @@ class RearAppIconActivity : ComponentActivity() {
                     .start()
             }
             .start()
-        RearHubRepository.setStatusLog("Đã gia hạn sáng màn phụ thêm ${extraMs / 1000L}s khi chạm.")
+        RearHubRepository.setStatusLog("Đã gia hạn sáng màn phụ thêm ${extraMs / 1000L}s khi chạm đúp.")
         autoCloseJob = lifecycleScope.launch {
             delay(extraMs)
             dismissSmoothly()
@@ -339,8 +354,22 @@ class RearAppIconActivity : ComponentActivity() {
 
     private fun dismissToStockSubscreen() {
         if (isClosing || isFinishing) return
-        RearDisplayEngine.switchToStockSubscreenQuickAsync()
-        dismissSmoothly()
+        isClosing = true
+        autoCloseJob?.cancel()
+        RearDisplayEngine.restoreStockSubscreenAsync()
+        if (!::contentColumn.isInitialized) {
+            closeWithoutTransition()
+            return
+        }
+        contentColumn.animate().cancel()
+        contentColumn.animate()
+            .alpha(0f)
+            .translationY(-180f)
+            .scaleX(0.92f)
+            .scaleY(0.92f)
+            .setDuration(240L)
+            .withEndAction { closeWithoutTransition() }
+            .start()
     }
 
     private fun dismissSmoothly() {

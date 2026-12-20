@@ -23,6 +23,7 @@ data class DevDebugStatus(
 }
 
 data class RearHubConfig(
+    val masterEnabled: Boolean = true,
     val showAppIconOnLaunch: Boolean = true,
     val appIconDurationSec: Int = 5, // 3, 5, 8
     val showIconOnHome: Boolean = true,

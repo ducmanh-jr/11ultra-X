@@ -88,6 +88,10 @@ object RearHubRepository {
         }
     }
 
+    fun isMasterActive(): Boolean {
+        return _config.value.masterEnabled && !_devDebugStatus.value.isBankSafe
+    }
+
     fun updateConfig(transform: (RearHubConfig) -> RearHubConfig) {
         _config.update { current ->
             val updated = transform(current)

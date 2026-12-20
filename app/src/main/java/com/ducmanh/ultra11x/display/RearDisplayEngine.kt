@@ -375,7 +375,18 @@ object RearDisplayEngine {
     fun onNotificationPosted(pkg: String, title: String?, text: String?) {
         if (!initialized) return
         val cfg = RearHubRepository.config.value
-        if (!cfg.showNotificationsOnRear) return
+        if (!cfg.masterEnabled || !cfg.showNotificationsOnRear) return
+        if (PermissionNavigator.readDevDebugStatus(appContext).isBankSafe) return
+        if (!ShizukuBridge.isReady() && !RearHubRepository.rootReady.value) return
+
+        val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
+        val rearDisplayOn = target != null &&
+            displayManager.getDisplay(target.displayId)?.state == Display.STATE_ON
+        val mainScreenOn = powerManager.isInteractive
+
+        // Rule V2: When main screen is OFF/locked AND rear screen is idle (OFF),
+        // yield 100% to Xiaomi's native LightNotificationService.
+        if (!mainScreenOn && !rearDisplayOn) return
 
         val now = System.currentTimeMillis()
         if (pkg == lastNotifPkg && now - lastNotifMs < 1500L) return
@@ -400,7 +411,8 @@ object RearDisplayEngine {
                 isHome = false,
                 bypassThrottle = true,
                 notifTitle = displayTitle,
-                notifText = displayText
+                notifText = displayText,
+                returnToStockOnFinish = rearDisplayOn
             )
         }
     }
@@ -446,6 +458,7 @@ object RearDisplayEngine {
             appendLine("[app]")
             appendLine("version=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             appendLine("pkg=${appContext.packageName}")
+            appendLine("master_enabled=${cfg.masterEnabled}")
             appendLine("shizuku_state=${ShizukuBridge.state.value} ready=${ShizukuBridge.isReady()} root_ready=${RearHubRepository.rootReady.value}")
             appendLine("app_watcher_active=${RearHubRepository.appWatcherActive.value}")
             appendLine("misubscreen_installed=${PermissionNavigator.isMiSubscreenInstalled(appContext)}")
@@ -533,21 +546,30 @@ object RearDisplayEngine {
         }
     }
 
+    suspend fun restoreStockSubscreenNow(): Boolean {
+        if (!initialized) return false
+        val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
+        if (target == null || target.displayId <= 0) {
+            RearHubRepository.showNotice("Không tìm thấy màn hình phụ (displayId ≠ 0)", isError = true)
+            return false
+        }
+        RearHubRepository.requestDismissIcon()
+        delay(240L)
+        val res = RootManager.restoreStockSubscreen(target.displayId)
+        if (res.ok) {
+            RearHubRepository.setStatusLog("✓ Đã khôi phục màn hình phụ mặc định (ID=${target.displayId}).")
+            RearHubRepository.showNotice("✓ Đã khôi phục màn hình phụ mặc định")
+        } else {
+            val detail = res.output.ifBlank { "exit=${res.exitCode}" }
+            RearHubRepository.showNotice("Chưa khôi phục được: $detail", isError = true, copyText = detail)
+        }
+        return res.ok
+    }
+
     fun restoreStockSubscreenAsync() {
         if (!initialized) return
         scope.launch {
-            val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
-            if (target == null || target.displayId <= 0) {
-                RearHubRepository.showNotice("Không tìm thấy màn hình phụ (displayId ≠ 0)", isError = true)
-                return@launch
-            }
-            val res = RootManager.restoreStockSubscreen(target.displayId)
-            if (res.ok) {
-                RearHubRepository.showNotice("✓ Đã khôi phục màn hình phụ mặc định")
-            } else {
-                val detail = res.output.ifBlank { "exit=${res.exitCode}" }
-                RearHubRepository.showNotice("Chưa khôi phục được: $detail", isError = true, copyText = detail)
-            }
+            restoreStockSubscreenNow()
         }
     }
 
@@ -566,11 +588,15 @@ object RearDisplayEngine {
 
     suspend fun activateBankMode(reason: String = "Thủ công"): Boolean = debugToggleMutex.withLock {
         if (!initialized) return@withLock false
+        RearHubRepository.updateConfig { it.copy(masterEnabled = false) }
+        evaluateAppWatcher(RearHubRepository.config.value)
         stopRearOverrides()
+        delay(250L)
 
-        // Tell Xiaomi's LightDeviceStatusReceiver the rear screen is idle so double-tap & tilt re-arm
+        // Ensure stock Xiaomi subscreen sensors & notifications re-arm cleanly BEFORE turning off debugging
         if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
             try {
+                RootManager.setStockSubscreenBool("subscreen_switch", true)
                 RootManager.triggerXiaomiSubscreenTimeOff()
             } catch (_: Exception) {
             }
@@ -640,6 +666,20 @@ object RearDisplayEngine {
     suspend fun enableDebuggingForUltra(): Boolean = debugToggleMutex.withLock {
         if (!initialized) return@withLock false
         val wifiConnected = PermissionNavigator.isWifiConnected(appContext)
+        val hasSu = RootManager.isSuBinaryPresent()
+        // Rule V3: Without Wi-Fi (and without Root), stay OFF and clearly require Wi-Fi
+        if (!wifiConnected && !hasSu) {
+            RearHubRepository.updateConfig { it.copy(masterEnabled = false) }
+            val msg = "Yêu cầu kết nối Wi-Fi (hoặc Hotspot 5 giây) để bật lại 11ultra-X"
+            RearHubRepository.setStatusLog(msg)
+            RearHubRepository.setBankActionFeedback(msg)
+            RearHubRepository.showNotice(msg, isError = true)
+            Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
+            BankModeWidgetProvider.updateAll(appContext)
+            return@withLock false
+        }
+
+        RearHubRepository.updateConfig { it.copy(masterEnabled = true) }
         val usbRes = PermissionNavigator.setUsbDebuggingDirectResult(appContext, enable = true)
         var wifiError: String? = null
         if (wifiConnected) {
@@ -668,6 +708,7 @@ object RearDisplayEngine {
         BankModeWidgetProvider.updateAll(appContext)
 
         if (!after.isBankSafe) {
+            evaluateAppWatcher(RearHubRepository.config.value)
             val msg = when {
                 wifiConnected && after.usbDebugOn && !after.wifiDebugOn ->
                     "✓ Đã bật USB • Wi-Fi debug chưa bật lại được"
@@ -974,8 +1015,10 @@ object RearDisplayEngine {
         isHome: Boolean,
         bypassThrottle: Boolean = false,
         notifTitle: String? = null,
-        notifText: String? = null
+        notifText: String? = null,
+        returnToStockOnFinish: Boolean = false
     ) {
+        if (!RearHubRepository.config.value.masterEnabled) return
         val now = System.currentTimeMillis()
         if (!bypassThrottle && targetPkg == lastIconPkg && now - lastIconLaunchMs < 1200L) {
             return
@@ -1054,10 +1097,15 @@ object RearDisplayEngine {
         }
 
         restoreStockJob?.cancel()
+        val rearId = target.displayId
         restoreStockJob = scope.launch {
             delay(safeDurationSec * 1000L + 350L)
             if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
-                RootManager.triggerXiaomiSubscreenTimeOff()
+                if (returnToStockOnFinish) {
+                    RootManager.switchToStockSubscreenQuick(rearId)
+                } else {
+                    RootManager.triggerXiaomiSubscreenTimeOff()
+                }
             }
         }
     }
@@ -1179,7 +1227,7 @@ object RearDisplayEngine {
     }
 
     private fun evaluateAppWatcher(cfg: RearHubConfig) {
-        val shouldPoll = (
+        val shouldPoll = cfg.masterEnabled && (
             cfg.showAppIconOnLaunch ||
                 cfg.wakeOnAppLaunch ||
                 (cfg.autoBankModeOnAppLaunch && cfg.bankAppPackages.isNotEmpty())
@@ -1267,20 +1315,19 @@ object RearDisplayEngine {
         // Strict isolation: when debugging is off (Bank/default mode) or Shizuku/Root isn't active,
         // do not touch the rear display at all — preserve stock Xiaomi behavior 100%.
         val debugStatus = PermissionNavigator.readDevDebugStatus(appContext)
-        if (debugStatus.isBankSafe) return
+        if (!cfg.masterEnabled || debugStatus.isBankSafe) return
         if (!ShizukuBridge.isReady() && !RearHubRepository.rootReady.value) return
 
         val matchesFilter = cfg.appWakeMode == AppWakeMode.ANY_APP ||
             latestPkg in cfg.appWakePackages
         if (!matchesFilter) return
 
-        if (cfg.showAppIconOnLaunch) {
+        // Rule V1: On app launch, show only for 3/5/8s (never keep Display #2 awake 60s)
+        // so Xiaomi's stock double-tap & tilt-to-wake keep working after timeout.
+        if (cfg.showAppIconOnLaunch || cfg.wakeOnAppLaunch) {
             val pkg = latestPkg
             val dur = cfg.appIconDurationSec
             scope.launch { showRearAppIcon(pkg, dur, isHome = false) }
-        } else if (cfg.wakeOnAppLaunch) {
-            val label = resolveAppLabel(latestPkg)
-            scope.launch { wakeRearScreen("Mở $label") }
         }
     }
 

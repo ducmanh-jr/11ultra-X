@@ -13,6 +13,7 @@ class RearHubPrefs(context: Context) {
         val modeOrdinal = prefs.getInt(KEY_APP_WAKE_MODE, 0)
             .coerceIn(0, AppWakeMode.entries.lastIndex)
         return RearHubConfig(
+            masterEnabled = prefs.getBoolean(KEY_MASTER_ENABLED, true),
             showAppIconOnLaunch = prefs.getBoolean(KEY_SHOW_APP_ICON, true),
             appIconDurationSec = prefs.getInt(KEY_APP_ICON_DURATION_SEC, 5),
             showIconOnHome = prefs.getBoolean(KEY_SHOW_ICON_ON_HOME, true),
@@ -33,6 +34,7 @@ class RearHubPrefs(context: Context) {
 
     fun save(config: RearHubConfig) {
         prefs.edit {
+            putBoolean(KEY_MASTER_ENABLED, config.masterEnabled)
             putBoolean(KEY_SHOW_APP_ICON, config.showAppIconOnLaunch)
             putInt(KEY_APP_ICON_DURATION_SEC, config.appIconDurationSec)
             putBoolean(KEY_SHOW_ICON_ON_HOME, config.showIconOnHome)
@@ -52,6 +54,7 @@ class RearHubPrefs(context: Context) {
     }
 
     private companion object {
+        const val KEY_MASTER_ENABLED = "master_enabled"
         const val KEY_SHOW_APP_ICON = "show_app_icon_on_launch"
         const val KEY_APP_ICON_DURATION_SEC = "app_icon_duration_sec"
         const val KEY_SHOW_ICON_ON_HOME = "show_icon_on_home"

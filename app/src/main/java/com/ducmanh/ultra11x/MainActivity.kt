@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
                         when (tabIndex) {
                             0 -> FeaturesScreen(
                                 onWakeRearNow = {
-                                    RearDisplayEngine.wakeRearScreenAsync("Bật thủ công")
+                                    RearDisplayEngine.restoreStockSubscreenAsync()
                                 },
                                 onSelectTimeout = { sec ->
                                     RearDisplayEngine.applyTimeoutSeconds(sec)

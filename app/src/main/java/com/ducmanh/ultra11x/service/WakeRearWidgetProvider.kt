@@ -11,7 +11,9 @@ import android.widget.RemoteViews
 import android.widget.Toast
 import com.ducmanh.ultra11x.MainActivity
 import com.ducmanh.ultra11x.R
+import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.display.RearDisplayEngine
+import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.root.RootManager
 import com.ducmanh.ultra11x.shizuku.ShizukuBridge
 import kotlinx.coroutines.CoroutineScope
@@ -98,6 +100,18 @@ class WakeRearWidgetProvider : AppWidgetProvider() {
         if (!isWaking.compareAndSet(false, true)) return
 
         val appCtx = context.applicationContext
+        RearHubRepository.init(appCtx)
+        val masterOn = RearHubRepository.config.value.masterEnabled &&
+            !PermissionNavigator.readDevDebugStatus(appCtx).isBankSafe
+        if (!masterOn) {
+            isWaking.set(false)
+            Toast.makeText(
+                appCtx,
+                "11ultra-X đang OFF — bấm nút tròn để bật lại",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
         updateAll(appCtx, busy = true)
         val pendingResult = goAsync()
         RearDisplayEngine.init(appCtx)
@@ -109,7 +123,7 @@ class WakeRearWidgetProvider : AppWidgetProvider() {
                     if (!hasPrivilege) {
                         Toast.makeText(
                             appCtx,
-                            "Cần kết nối Shizuku để bật sáng màn phụ",
+                            "Cần kết nối Shizuku để khôi phục màn phụ",
                             Toast.LENGTH_SHORT
                         ).show()
                         try {
@@ -122,10 +136,10 @@ class WakeRearWidgetProvider : AppWidgetProvider() {
                         }
                         return@withTimeoutOrNull
                     }
-                    val woke = RearDisplayEngine.wakeRearScreenNow()
+                    val ok = RearDisplayEngine.restoreStockSubscreenNow()
                     Toast.makeText(
                         appCtx,
-                        if (woke) "✓ Đã bật sáng màn phụ" else "Đã gửi lệnh đánh thức màn phụ",
+                        if (ok) "✓ Đã khôi phục màn phụ mặc định" else "Chưa khôi phục được màn phụ",
                         Toast.LENGTH_SHORT
                     ).show()
                     delay(1200L)

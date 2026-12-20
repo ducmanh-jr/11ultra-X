@@ -21,6 +21,10 @@ class RearNotificationService : NotificationListenerService() {
         if (sbn == null) return
         if (sbn.packageName == packageName) return
 
+        RearHubRepository.init(applicationContext)
+        val cfg = RearHubRepository.config.value
+        if (!cfg.masterEnabled || !cfg.showNotificationsOnRear) return
+
         val notification = sbn.notification ?: return
         val flags = notification.flags
         val ignoreMask = Notification.FLAG_ONGOING_EVENT or
@@ -43,13 +47,12 @@ class RearNotificationService : NotificationListenerService() {
             ?: extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim())
 
         val dedupKey = "${sbn.key}|$title|$text"
-        if (dedupKey == lastKey && now - lastPostMs < 2000L) {
+        if (dedupKey == lastKey && now - lastPostMs < 1500L) {
             return
         }
         lastKey = dedupKey
         lastPostMs = now
 
-        RearHubRepository.init(applicationContext)
         RearDisplayEngine.init(applicationContext)
         RearDisplayEngine.onNotificationPosted(
             pkg = sbn.packageName,

@@ -11,6 +11,7 @@ import android.widget.RemoteViews
 import android.widget.Toast
 import com.ducmanh.ultra11x.MainActivity
 import com.ducmanh.ultra11x.R
+import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.shizuku.ShizukuBridge
@@ -51,13 +52,15 @@ class BankModeWidgetProvider : AppWidgetProvider() {
 
                 val views = RemoteViews(appCtx.packageName, R.layout.widget_bank_mode).apply {
                     if (busy) {
-                        setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_bank_busy)
+                        setImageViewResource(R.id.widget_icon, R.drawable.ic_widget_power_busy)
                     } else {
+                        RearHubRepository.init(appCtx)
                         val status = PermissionNavigator.readDevDebugStatus(appCtx)
+                        val isActive = RearHubRepository.config.value.masterEnabled && !status.isBankSafe
                         setImageViewResource(
                             R.id.widget_icon,
-                            if (status.isBankSafe) R.drawable.ic_widget_bank_safe
-                            else R.drawable.ic_widget_bank_debug
+                            if (isActive) R.drawable.ic_widget_power_on
+                            else R.drawable.ic_widget_power_off
                         )
                     }
                     setOnClickPendingIntent(R.id.widget_root, pendingIntent)
@@ -105,6 +108,7 @@ class BankModeWidgetProvider : AppWidgetProvider() {
         if (!isToggling.compareAndSet(false, true)) return
 
         val appCtx = context.applicationContext
+        RearHubRepository.init(appCtx)
         val hasDirect = PermissionNavigator.hasWriteSecureSettings(appCtx)
         val hasShell = ShizukuBridge.isReady()
         if (!hasDirect && !hasShell) {
@@ -135,11 +139,12 @@ class BankModeWidgetProvider : AppWidgetProvider() {
                 // Hard 8s cap so goAsync() never triggers a 10s BroadcastReceiver ANR
                 withTimeoutOrNull(8_000L) {
                     val status = PermissionNavigator.readDevDebugStatus(appCtx)
-                    if (!status.isBankSafe) {
-                        val ok = RearDisplayEngine.activateBankMode("Nút màn hình")
+                    val isCurrentlyOn = RearHubRepository.config.value.masterEnabled && !status.isBankSafe
+                    if (isCurrentlyOn) {
+                        val ok = RearDisplayEngine.activateBankMode("Nút Bật/Tắt")
                         Toast.makeText(
                             appCtx,
-                            if (ok) "✓ Đã tắt USB & Wi-Fi — An toàn vào Ngân hàng"
+                            if (ok) "✓ Đã TẮT 11ultra-X — Màn phụ về mặc định"
                             else "Chưa tắt được — mở 11ultra-X kiểm tra quyền 1 chạm",
                             Toast.LENGTH_SHORT
                         ).show()

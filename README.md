@@ -12,23 +12,24 @@ Bộ công cụ điều khiển và mở rộng màn hình phụ (`126 × 294`) 
 ## Tính năng chính
 
 ### 1. Điều khiển màn hình phụ (`Chức năng`)
-- **Sáng ngay:** Đánh thức trực tiếp màn hình phụ (`Display #2`) lên đúng giao diện mặc định Xiaomi.
-- **Thời gian sáng vượt mức 30 giây:** Chỉnh `30s / 60s / 2 phút / 5 phút / Luôn sáng` kèm cơ chế **Giữ sáng đủ thời gian**.
-- **Hiện icon ứng dụng khi mở app:** Hiển thị gọn logo ứng dụng đang mở trên nền đen OLED (`3s / 5s / 8s`), hỗ trợ lọc theo tất cả ứng dụng hoặc danh sách chọn riêng.
+- **Công tắc Tổng `ON / OFF`:** Bật/tắt toàn bộ `11ultra-X` ngay ở đầu màn hình; khi `OFF`, hiển thị thông báo rõ và nút **Bật ngay** tại chỗ.
+- **Khôi phục màn phụ mặc định:** Nạp lại sạch sẽ `com.xiaomi.misubscreenui/.SubScreenMainActivity` lên `Display #2`.
+- **Thời gian sáng vượt mức 30 giây:** Chỉnh `30s / 60s / 2 phút / 5 phút / Luôn sáng` cho màn phụ mặc định.
+- **Hiện icon ứng dụng khi mở app:** Hiển thị logo ứng dụng trên nền đen OLED trong **3s / 5s / 8s** rồi tự tắt và nạp lại cảm biến mặc định (`SUB_SCREEN_TIME_OFF`), giữ nguyên chạm đúp & nghiêng mặc định.
 - **Tương tác trực tiếp trên màn phụ:**
-  - **Chạm / chạm đúp** khi đang hiện icon hoặc thông báo để gia hạn thời gian sáng.
-  - **Vuốt lên** để đóng nhanh và quay về màn hình phụ mặc định Xiaomi.
-- **Thông báo màn phụ (`RearNotificationService`):** Tự động hiện icon + tiêu đề/nội dung thông báo mới lên màn phụ trong mọi tình huống (cả khi màn chính đang bật, tắt hoặc khóa), hỗ trợ ẩn nội dung để bảo mật.
+  - **Chạm đúp** khi đang hiện icon hoặc thông báo để gia hạn sáng (**+15 giây**).
+  - **Mũi tên `˄` & Vuốt lên** để chuyển cảnh trượt lên mượt mà về màn hình phụ mặc định Xiaomi.
+- **Thông báo màn phụ (`RearNotificationService`):** Tự động nhường thông báo gốc Xiaomi khi màn chính tắt & màn phụ đang nghỉ; khi màn chính đang sáng hoặc màn phụ đang hiển thị bất kỳ gì thì ưu tiên chuyển cảnh sang thông báo `11ultra-X` rồi chuyển cảnh trả về trạng thái trước đó.
 - **Cảm biến mặc định:** Bật/tắt trực tiếp `Chạm đúp để đánh thức` (`subscreen_gesture_wakeup`), `Nghiêng để sáng` (`sub_screen_face_up`), và nút **Khôi phục** màn phụ mặc định.
 - **Quét khóa cảm biến (Chẩn đoán hệ thống):** Thu thập toàn bộ trạng thái app, quyền, cấu hình, `Display #2`, `misubscreenui` và `settings` chỉ với 1 chạm sao chép (chạy được cả khi chưa kết nối Shizuku).
 
-### 2. Shizuku & Chế độ Ngân hàng (`Shizuku`)
+### 2. Shizuku & Công tắc Tổng `ON / OFF` (`Shizuku`)
 - **Không cần Root:** Kết nối qua **Shizuku** (`moe.shizuku.privileged.api`) hoặc tự động dùng Root nếu có.
-- **Bật/tắt gỡ lỗi 1 chạm (`WRITE_SECURE_SETTINGS`):** Tắt nhanh **Gỡ lỗi USB & Gỡ lỗi Wi-Fi** trước khi mở app Ngân hàng để không bị chặn bảo mật; khi bật lại từ màn hình chính sẽ tự mở thẳng Shizuku nếu có Wi-Fi.
-- **Tự tắt khi mở app Ngân hàng:** Tự động đóng giao diện màn phụ và tắt gỡ lỗi ngay khi bạn mở các app Ngân hàng đã chọn.
-- **2 tiện ích `1×1` ngoài màn hình chính:**
-  - **Nút bật/tắt Ngân hàng (`1×1`):** Chạm 1 lần để tắt USB & Wi-Fi vào Ngân hàng, chạm lại để bật lại.
-  - **Sáng ngay màn phụ (`1×1`):** Chạm 1 lần để bật sáng màn hình phụ ngay từ màn hình chính.
+- **Công tắc Tổng `ON / OFF` 1 chạm (`WRITE_SECURE_SETTINGS`):** Khi `OFF`, dừng 100% mọi dịch vụ/thông báo/icon của `11ultra-X`, trả màn phụ về mặc định Xiaomi và tắt USB & Wi-Fi debugging để dùng app bảo mật (Ngân hàng, VNeID...). Khi `ON` lại (yêu cầu có Wi-Fi), tự mở Shizuku để bật nhanh.
+- **Tự tắt khi mở app đã chọn:** Tự động chuyển về `OFF` (mặc định Xiaomi) khi bạn mở các app bảo mật đã chọn.
+- **2 tiện ích `1×1` SVG trong suốt ngoài màn hình chính (không chữ, không nền):**
+  - **Bật / Tắt `11ultra-X` (`1×1`):** Icon nút Nguồn hình tròn (`ON` xanh ngọc ↔ `OFF` xám tối).
+  - **Khôi phục màn phụ mặc định (`1×1`):** Icon Trăng khuyết ↔ Mặt trời.
 
 ### 3. Quản lý quyền & Tự cập nhật OTA (`Cấp quyền`)
 - Kiểm tra trực quan các quyền hệ thống (`Usage Access`, `Notification Access`, `Pin không hạn chế`, `Cài đặt ứng dụng`, `Cài đặt hạn chế` trên HyperOS).

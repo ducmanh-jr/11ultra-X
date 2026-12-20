@@ -23,11 +23,13 @@ class BankModeTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
+        RearHubRepository.init(applicationContext)
         RearDisplayEngine.init(applicationContext)
         val status = PermissionNavigator.readDevDebugStatus(this)
+        val isActive = RearHubRepository.config.value.masterEnabled && !status.isBankSafe
 
         scope.launch {
-            if (status.isBankSafe) {
+            if (!isActive) {
                 RearDisplayEngine.enableDebuggingForUltra()
                 updateTileState()
                 BankModeWidgetProvider.updateAll(applicationContext)
@@ -37,7 +39,7 @@ class BankModeTileService : TileService() {
                 BankModeWidgetProvider.updateAll(applicationContext)
                 Toast.makeText(
                     applicationContext,
-                    if (ok) "✓ Đã tắt Gỡ lỗi USB & Wi-Fi" else "Cần cấp quyền 1 chạm trong tab Shizuku",
+                    if (ok) "✓ Đã TẮT 11ultra-X — Màn phụ về mặc định" else "Cần cấp quyền 1 chạm trong tab Shizuku",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -52,15 +54,17 @@ class BankModeTileService : TileService() {
     private fun updateTileState() {
         try {
             val tile = qsTile ?: return
+            RearHubRepository.init(applicationContext)
             val status = PermissionNavigator.readDevDebugStatus(this)
             RearHubRepository.setDevDebugStatus(status)
-            tile.label = "Chế độ Ngân hàng"
-            if (status.isBankSafe) {
+            val isActive = RearHubRepository.config.value.masterEnabled && !status.isBankSafe
+            tile.label = "11ultra-X"
+            if (isActive) {
                 tile.state = Tile.STATE_ACTIVE
-                tile.subtitle = "An toàn • Chạm bật lại"
+                tile.subtitle = "Đang ON • Chạm để TẮT"
             } else {
                 tile.state = Tile.STATE_INACTIVE
-                tile.subtitle = "Chạm tắt USB & Wi-Fi"
+                tile.subtitle = "Đang OFF • Chạm để BẬT"
             }
             tile.updateTile()
         } catch (_: Exception) {

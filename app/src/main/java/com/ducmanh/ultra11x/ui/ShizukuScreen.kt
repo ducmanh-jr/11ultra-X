@@ -132,7 +132,7 @@ fun ShizukuScreen(
 
     if (showBankAppPicker) {
         AppPickerDialog(
-            title = "App Ngân hàng",
+            title = "App cần tự tắt",
             initialSelected = config.bankAppPackages,
             onConfirm = { picked ->
                 RearHubRepository.updateConfig { it.copy(bankAppPackages = picked) }
@@ -276,13 +276,13 @@ fun ShizukuScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Nút bật/tắt ngoài màn hình chính",
+                    text = "2 tiện ích SVG trong suốt (1×1)",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = HyperOsColors.TextPrimary
                 )
                 Text(
-                    text = "Chạm 1 lần ngoài màn hình chính để tắt Gỡ lỗi vào Ngân hàng, chạm lại để bật Gỡ lỗi dùng màn phụ.",
+                    text = "• Nút tròn: Bật / Tắt 11ultra-X (OFF để trả về mặc định & dùng app bảo mật).\n• Trăng / Mặt trời: Khôi phục màn phụ mặc định Xiaomi.",
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                     color = HyperOsColors.TextSecondary
@@ -311,12 +311,12 @@ fun ShizukuScreen(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         WidgetPreviewCard(
-                            drawableRes = R.drawable.ic_widget_bank_debug,
-                            caption = "Gỡ lỗi"
+                            drawableRes = R.drawable.ic_widget_power_on,
+                            caption = "ON"
                         )
                         WidgetPreviewCard(
-                            drawableRes = R.drawable.ic_widget_bank_safe,
-                            caption = "Ngân hàng"
+                            drawableRes = R.drawable.ic_widget_power_off,
+                            caption = "OFF"
                         )
                         WidgetPreviewCard(
                             drawableRes = R.drawable.ic_widget_moon,
@@ -324,7 +324,7 @@ fun ShizukuScreen(
                         )
                         WidgetPreviewCard(
                             drawableRes = R.drawable.ic_widget_sun,
-                            caption = "Sáng ngay"
+                            caption = "Khôi phục"
                         )
                     }
                 }
@@ -401,7 +401,7 @@ fun ShizukuScreen(
                                     showWidgetSheet = false
                                     Toast.makeText(
                                         context,
-                                        "✓ Đã gửi yêu cầu thêm nút Ngân hàng",
+                                        "✓ Đã gửi yêu cầu thêm nút Bật/Tắt",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 } else {
@@ -411,7 +411,7 @@ fun ShizukuScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Thêm nút Ngân hàng",
+                            text = "Thêm Bật/Tắt",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -430,7 +430,7 @@ fun ShizukuScreen(
                                     showWidgetSheet = false
                                     Toast.makeText(
                                         context,
-                                        "✓ Đã gửi yêu cầu thêm nút Sáng ngay",
+                                        "✓ Đã gửi yêu cầu thêm nút Khôi phục",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 } else {
@@ -440,7 +440,7 @@ fun ShizukuScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Thêm Sáng ngay",
+                            text = "Thêm Khôi phục",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = HyperOsColors.Accent
@@ -514,7 +514,7 @@ fun ShizukuScreen(
     }
 
     val isShizukuReady = shizukuState == ShizukuState.READY
-    val isBankModeActive = devStatus.isBankSafe
+    val isMasterOff = !config.masterEnabled || devStatus.isBankSafe
 
     LazyColumn(
         modifier = Modifier
@@ -570,11 +570,11 @@ fun ShizukuScreen(
                     }
                 }
             }
-            (isShizukuReady || hasOneTapPerm) && !isBankModeActive -> {
+            (isShizukuReady || hasOneTapPerm) && !isMasterOff -> {
                 item {
                     HyperOsActionRow(
-                        title = "Vào Ngân hàng",
-                        actionLabel = "Tắt gỡ lỗi",
+                        title = "Công tắc 11ultra-X",
+                        actionLabel = "Tắt (OFF)",
                         primary = false,
                         onAction = onActivateBankMode
                     )
@@ -590,11 +590,11 @@ fun ShizukuScreen(
                     }
                 }
             }
-            isBankModeActive -> {
+            isMasterOff -> {
                 item {
                     HyperOsActionRow(
-                        title = "USB & Wi-Fi",
-                        actionLabel = "Bật lại",
+                        title = "Công tắc 11ultra-X (Đang OFF)",
+                        actionLabel = "Bật (ON)",
                         primary = true,
                         onAction = {
                             if (!hasOneTapPerm && !suPresent) {
@@ -689,16 +689,16 @@ fun ShizukuScreen(
         }
 
         item { HyperOsDivider() }
-        item { HyperOsSectionLabel("Ngân hàng") }
+        item { HyperOsSectionLabel("Tự động tắt") }
 
         item {
             HyperOsToggleRow(
-                title = "Tự tắt khi mở Ngân hàng",
+                title = "Tự tắt khi mở app đã chọn",
                 checked = config.autoBankModeOnAppLaunch,
                 dimmed = !config.autoBankModeOnAppLaunch,
                 onCheckedChange = { enabled ->
                     RearHubRepository.updateConfig { it.copy(autoBankModeOnAppLaunch = enabled) }
-                    RearHubRepository.showNotice(if (enabled) "✓ Đã bật Tự tắt khi mở Ngân hàng" else "✓ Đã tắt Tự tắt khi mở Ngân hàng")
+                    RearHubRepository.showNotice(if (enabled) "✓ Đã bật Tự tắt khi mở app đã chọn" else "✓ Đã tắt Tự tắt khi mở app đã chọn")
                     if (enabled) {
                         RearDisplayEngine.ensureUsageAccessQuietly()
                         if (config.bankAppPackages.isEmpty()) {
@@ -711,7 +711,7 @@ fun ShizukuScreen(
 
         item {
             HyperOsNavRow(
-                title = "App Ngân hàng",
+                title = "App cần tự tắt",
                 value = "${config.bankAppPackages.size}",
                 dimmed = config.bankAppPackages.isEmpty(),
                 onClick = { showBankAppPicker = true }

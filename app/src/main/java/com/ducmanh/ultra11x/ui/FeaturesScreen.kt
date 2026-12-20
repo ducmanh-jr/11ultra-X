@@ -74,6 +74,7 @@ fun FeaturesScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val config by RearHubRepository.config.collectAsState()
+    val devStatus by RearHubRepository.devDebugStatus.collectAsState()
     val systemTimeoutMs by RearHubRepository.systemTimeoutMs.collectAsState()
     val shizukuState by ShizukuBridge.state.collectAsState()
     val rootReady by RearHubRepository.rootReady.collectAsState()
@@ -84,6 +85,8 @@ fun FeaturesScreen(
     val lastRawError by RearHubRepository.lastRawError.collectAsState()
 
     val isPrivileged = shizukuState == ShizukuState.READY || rootReady
+    val isMasterOn = config.masterEnabled && !devStatus.isBankSafe
+    val canControlRear = isMasterOn && isPrivileged
 
     var showTimeoutSheet by remember { mutableStateOf(false) }
     var showIconDurationSheet by remember { mutableStateOf(false) }
@@ -348,19 +351,71 @@ fun FeaturesScreen(
         item {
             HyperOsHeader(
                 title = "Chức năng",
-                showLiveDot = isPrivileged,
+                showLiveDot = canControlRear,
                 onRefresh = onRefresh
             )
         }
 
         item {
+            HyperOsToggleRow(
+                title = if (isMasterOn) "11ultra-X đang ON" else "11ultra-X đang OFF",
+                checked = isMasterOn,
+                dimmed = !isMasterOn,
+                onCheckedChange = { enable ->
+                    if (enable) {
+                        RearDisplayEngine.enableDebuggingAsync(
+                            onSuccessOpenShizuku = {
+                                if (shizukuState != ShizukuState.READY) {
+                                    ShizukuBridge.openOrInstallShizuku(context)
+                                }
+                            },
+                            onFallbackOpenDevOptions = {
+                                showShizukuGuide = true
+                            }
+                        )
+                    } else {
+                        RearDisplayEngine.activateBankModeAsync(
+                            onFallbackOpenDevOptions = {
+                                PermissionNavigator.openDeveloperOptions(context)
+                            }
+                        )
+                    }
+                }
+            )
+        }
+
+        if (!isMasterOn) {
+            item {
+                HyperOsActionRow(
+                    title = "Đang dùng mặc định Xiaomi",
+                    actionLabel = "Bật ngay",
+                    primary = true,
+                    onAction = {
+                        RearDisplayEngine.enableDebuggingAsync(
+                            onSuccessOpenShizuku = {
+                                if (shizukuState != ShizukuState.READY) {
+                                    ShizukuBridge.openOrInstallShizuku(context)
+                                }
+                            },
+                            onFallbackOpenDevOptions = {
+                                showShizukuGuide = true
+                            }
+                        )
+                    }
+                )
+            }
+        }
+
+        item {
             HyperOsActionRow(
-                title = "Màn hình phụ",
-                actionLabel = "Sáng ngay",
-                primary = isPrivileged,
-                dimmed = !isPrivileged,
+                title = "Màn phụ mặc định",
+                actionLabel = "Khôi phục",
+                primary = canControlRear,
+                dimmed = !canControlRear,
                 onAction = {
-                    if (!isPrivileged) {
+                    if (!isMasterOn) {
+                        RearHubRepository.showNotice("11ultra-X đang OFF — bấm Bật ngay ở trên để dùng", isError = true)
+                    } else if (!isPrivileged) {
                         showShizukuGuide = true
                     } else {
                         onWakeRearNow()
@@ -484,22 +539,6 @@ fun FeaturesScreen(
                             label = "Nghiêng để sáng",
                             enable = enable
                         )
-                    }
-                }
-            )
-        }
-
-        item {
-            HyperOsActionRow(
-                title = "Màn phụ mặc định",
-                actionLabel = "Khôi phục",
-                primary = false,
-                dimmed = !isPrivileged,
-                onAction = {
-                    if (!isPrivileged) {
-                        showShizukuGuide = true
-                    } else {
-                        RearDisplayEngine.restoreStockSubscreenAsync()
                     }
                 }
             )
