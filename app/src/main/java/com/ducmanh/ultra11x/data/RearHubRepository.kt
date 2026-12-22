@@ -25,6 +25,7 @@ data class ActionNotice(
 object RearHubRepository {
 
     private var prefs: RearHubPrefs? = null
+    private val playedGifCycleIds = mutableSetOf<String>()
 
     private val _config = MutableStateFlow(RearHubConfig())
     val config: StateFlow<RearHubConfig> = _config.asStateFlow()
@@ -77,6 +78,15 @@ object RearHubRepository {
     private val _dismissIconEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val dismissIconEvents: SharedFlow<Unit> = _dismissIconEvents.asSharedFlow()
 
+    private val _gifItems = MutableStateFlow<List<RearGifItem>>(emptyList())
+    val gifItems: StateFlow<List<RearGifItem>> = _gifItems.asStateFlow()
+
+    private val _gifDownloadBusy = MutableStateFlow(false)
+    val gifDownloadBusy: StateFlow<Boolean> = _gifDownloadBusy.asStateFlow()
+
+    private val _gifDownloadProgress = MutableStateFlow<String?>(null)
+    val gifDownloadProgress: StateFlow<String?> = _gifDownloadProgress.asStateFlow()
+
     private val _bankBlockEvents = MutableSharedFlow<BankBlockReason>(extraBufferCapacity = 4)
     val bankBlockEvents: SharedFlow<BankBlockReason> = _bankBlockEvents.asSharedFlow()
 
@@ -85,6 +95,7 @@ object RearHubRepository {
             val store = RearHubPrefs(context.applicationContext)
             prefs = store
             _config.value = store.load()
+            _gifItems.value = store.loadGifItems().filter { java.io.File(it.filePath).exists() }
         }
     }
 
@@ -178,5 +189,47 @@ object RearHubRepository {
 
     fun saveStockTimeoutMs(ms: Long) {
         prefs?.saveStockTimeoutMs(ms)
+    }
+
+    fun updateGifItems(transform: (List<RearGifItem>) -> List<RearGifItem>) {
+        val next = transform(_gifItems.value)
+        _gifItems.value = next
+        prefs?.saveGifItems(next)
+    }
+
+    fun setGifDownloadState(busy: Boolean, progress: String? = null) {
+        _gifDownloadBusy.value = busy
+        _gifDownloadProgress.value = progress
+    }
+
+    @Synchronized
+    fun pickNextRandomGif(): RearGifItem? {
+        val active = _gifItems.value.filter {
+            it.enabled && java.io.File(it.filePath).let { f -> f.exists() && f.length() > 100L }
+        }
+        val chosen = selectNextGif(active, prefs?.loadLastGifId(), playedGifCycleIds) ?: return null
+        prefs?.saveLastGifId(chosen.id)
+        return chosen
+    }
+
+    internal fun selectNextGif(
+        activeItems: List<RearGifItem>,
+        lastId: String?,
+        cycleIds: MutableSet<String>
+    ): RearGifItem? {
+        if (activeItems.isEmpty()) return null
+        if (activeItems.size == 1) {
+            cycleIds.clear()
+            cycleIds.add(activeItems[0].id)
+            return activeItems[0]
+        }
+        var candidates = activeItems.filter { it.id !in cycleIds && it.id != lastId }
+        if (candidates.isEmpty()) {
+            cycleIds.clear()
+            candidates = activeItems.filter { it.id != lastId }.ifEmpty { activeItems }
+        }
+        val chosen = candidates.random()
+        cycleIds.add(chosen.id)
+        return chosen
     }
 }

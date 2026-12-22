@@ -176,6 +176,13 @@ object RootManager {
         return run("input -d $rearDisplayId keyevent KEYCODE_WAKEUP")
     }
 
+    suspend fun sleepRearDisplayOnly(rearDisplayId: Int): RootResult {
+        if (rearDisplayId <= 0) {
+            return RootResult(false, -1, "Từ chối tác động displayId=$rearDisplayId (màn chính)")
+        }
+        return run("input -d $rearDisplayId keyevent KEYCODE_SLEEP")
+    }
+
     suspend fun doubleTapRearDisplayOnly(
         rearDisplayId: Int,
         centerX: Int,
@@ -198,7 +205,11 @@ object RootManager {
         isHome: Boolean,
         notifTitle: String? = null,
         notifText: String? = null,
-        returnToStock: Boolean = false
+        returnToStock: Boolean = false,
+        gifPath: String? = null,
+        gifScaleMode: String? = null,
+        gifClockPos: String? = null,
+        gifHaptic: Boolean = true
     ): RootResult {
         if (rearDisplayId <= 0) {
             return RootResult(false, -1, "Từ chối mở trên displayId=$rearDisplayId (màn chính)")
@@ -207,9 +218,9 @@ object RootManager {
         if (!pkgRegex.matches(targetPackage) || !pkgRegex.matches(appPackage)) {
             return RootResult(false, -1, "Tên gói ứng dụng không hợp lệ")
         }
-        val safeDuration = durationMs.coerceIn(1000L, 30_000L)
+        val safeDuration = durationMs.coerceIn(1000L, 86_400_000L)
         fun shellQuote(raw: String): String =
-            "'" + raw.replace("'", "'\\''").take(140) + "'"
+            "'" + raw.replace("'", "'\\''").take(200) + "'"
 
         val extraArgs = buildString {
             if (!notifTitle.isNullOrBlank()) {
@@ -218,6 +229,16 @@ object RootManager {
             if (!notifText.isNullOrBlank()) {
                 append(" --es notif_text ").append(shellQuote(notifText))
             }
+            if (!gifPath.isNullOrBlank()) {
+                append(" --es gif_path ").append(shellQuote(gifPath))
+                if (!gifScaleMode.isNullOrBlank()) {
+                    append(" --es gif_scale ").append(shellQuote(gifScaleMode))
+                }
+                if (!gifClockPos.isNullOrBlank()) {
+                    append(" --es gif_clock ").append(shellQuote(gifClockPos))
+                }
+            }
+            append(" --ez gif_haptic ").append(gifHaptic)
             append(" --ez return_to_stock ").append(returnToStock)
         }
         return run(

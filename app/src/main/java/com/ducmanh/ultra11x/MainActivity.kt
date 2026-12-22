@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WbSunny
@@ -59,6 +60,7 @@ import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.display.RearDisplayEngine
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
 import com.ducmanh.ultra11x.ui.FeaturesScreen
+import com.ducmanh.ultra11x.ui.GifHubScreen
 import com.ducmanh.ultra11x.ui.PermissionHubScreen
 import com.ducmanh.ultra11x.ui.ShizukuScreen
 import com.ducmanh.ultra11x.ui.UpdateDialog
@@ -188,10 +190,15 @@ class MainActivity : ComponentActivity() {
                                 onScanSubscreenKeys = {
                                     RearDisplayEngine.scanSubscreenSettingsAsync()
                                 },
-                                onOpenShizukuTab = { tabIndex = 1 },
-                                onOpenPermissionsTab = { tabIndex = 2 }
+                                onOpenShizukuTab = { tabIndex = 2 },
+                                onOpenPermissionsTab = { tabIndex = 3 }
                             )
-                            1 -> ShizukuScreen(
+                            1 -> GifHubScreen(
+                                onRefresh = {
+                                    RearDisplayEngine.refreshStatus(probeRoot = true)
+                                }
+                            )
+                            2 -> ShizukuScreen(
                                 onRefresh = {
                                     RearDisplayEngine.refreshStatus(probeRoot = true)
                                 },
@@ -273,8 +280,9 @@ private fun HyperOsBottomBar(
 ) {
     val items = listOf(
         Triple(0, "Chức năng", Icons.Rounded.WbSunny),
-        Triple(1, "Shizuku", Icons.Rounded.Link),
-        Triple(2, "Cấp quyền", Icons.Rounded.Shield)
+        Triple(1, "Kho GIF", Icons.Rounded.Collections),
+        Triple(2, "Shizuku", Icons.Rounded.Link),
+        Triple(3, "Cấp quyền", Icons.Rounded.Shield)
     )
     Column(
         modifier = Modifier

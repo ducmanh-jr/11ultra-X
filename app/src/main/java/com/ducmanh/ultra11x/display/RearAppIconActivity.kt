@@ -2,7 +2,10 @@ package com.ducmanh.ultra11x.display
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import android.graphics.Typeface
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
@@ -10,6 +13,7 @@ import android.util.TypedValue
 import android.view.Display
 import android.view.GestureDetector
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -23,10 +27,16 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.ducmanh.ultra11x.R
+import com.ducmanh.ultra11x.data.GifClockPosition
+import com.ducmanh.ultra11x.data.GifScaleMode
 import com.ducmanh.ultra11x.data.RearHubRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Displays ONLY the opened app's icon briefly (3s/5s/8s) on the Mi 11 Ultra rear AMOLED display
@@ -42,9 +52,16 @@ class RearAppIconActivity : ComponentActivity() {
         const val EXTRA_NOTIF_TITLE = "notif_title"
         const val EXTRA_NOTIF_TEXT = "notif_text"
         const val EXTRA_RETURN_TO_STOCK = "return_to_stock"
+        const val EXTRA_GIF_PATH = "gif_path"
+        const val EXTRA_GIF_SCALE = "gif_scale"
+        const val EXTRA_GIF_CLOCK = "gif_clock"
+        const val EXTRA_GIF_HAPTIC = "gif_haptic"
 
         @Volatile
         var isShowingOnRear: Boolean = false
+
+        @Volatile
+        var isShowingGifOnRear: Boolean = false
     }
 
     private var actualDisplayId: Int = Display.DEFAULT_DISPLAY
@@ -52,13 +69,21 @@ class RearAppIconActivity : ComponentActivity() {
     private var isClosing = false
     private var returnToStockOnClose = false
     private var handledSwipeRestore = false
+    private var isGifMode = false
+    private var gifHapticEnabled = true
 
     private lateinit var rootContainer: FrameLayout
+    private lateinit var gifView: ImageView
+    private lateinit var clockContainer: LinearLayout
+    private lateinit var clockTimeView: TextView
+    private lateinit var clockDateView: TextView
     private lateinit var contentColumn: LinearLayout
     private lateinit var iconView: ImageView
     private lateinit var titleView: TextView
     private lateinit var textView: TextView
+    private lateinit var swipeHint: ImageView
     private var autoCloseJob: Job? = null
+    private var clockTickJob: Job? = null
     private var currentDurationMs: Long = 5000L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,7 +110,14 @@ class RearAppIconActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             RearHubRepository.dismissIconEvents.collect {
-                dismissSmoothly()
+                if (isGifMode && display?.state != Display.STATE_ON) {
+                    handledSwipeRestore = true
+                    autoCloseJob?.cancel()
+                    clockTickJob?.cancel()
+                    closeWithoutTransition()
+                } else {
+                    dismissSmoothly()
+                }
             }
         }
 
@@ -125,6 +157,9 @@ class RearAppIconActivity : ComponentActivity() {
         }
         applyImmersiveFullscreen()
         isShowingOnRear = true
+        if (isGifMode && ::gifView.isInitialized) {
+            (gifView.drawable as? AnimatedImageDrawable)?.start()
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -134,10 +169,32 @@ class RearAppIconActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() {
+        stopActiveGif()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        clockTickJob?.cancel()
+        stopActiveGif()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         isShowingOnRear = false
+        isShowingGifOnRear = false
         autoCloseJob?.cancel()
         super.onDestroy()
+    }
+
+    private fun stopActiveGif() {
+        if (::gifView.isInitialized) {
+            (gifView.drawable as? AnimatedImageDrawable)?.stop()
+        }
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun triggerHaptic() {
+        if (gifHapticEnabled && ::rootContainer.isInitialized) {
+            rootContainer.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        }
     }
 
     private fun applyImmersiveFullscreen() {
@@ -163,12 +220,17 @@ class RearAppIconActivity : ComponentActivity() {
                 override fun onDown(e: MotionEvent): Boolean = true
 
                 override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                    extendDisplayTimeout()
+                    if (!isGifMode) extendDisplayTimeout()
                     return true
                 }
 
                 override fun onDoubleTap(e: MotionEvent): Boolean {
-                    extendDisplayTimeout()
+                    if (isGifMode) {
+                        triggerHaptic()
+                        sleepRearFromGifDoubleTap()
+                    } else {
+                        extendDisplayTimeout()
+                    }
                     return true
                 }
 
@@ -178,10 +240,29 @@ class RearAppIconActivity : ComponentActivity() {
                     velocityX: Float,
                     velocityY: Float
                 ): Boolean {
-                    val startY = e1?.y ?: return false
+                    if (isClosing || isFinishing) return false
+                    val startX = e1?.x ?: return false
+                    val startY = e1.y
+                    val diffX = e2.x - startX
                     val diffY = e2.y - startY
+                    if (isGifMode &&
+                        kotlin.math.abs(diffX) > 24f &&
+                        kotlin.math.abs(diffX) > kotlin.math.abs(diffY) &&
+                        kotlin.math.abs(velocityX) > 120f
+                    ) {
+                        triggerHaptic()
+                        switchIconToRandomGif()
+                        return true
+                    }
                     if (diffY < -28f && velocityY < -150f) {
-                        dismissToStockSubscreen()
+                        triggerHaptic()
+                        if (!isGifMode && RearHubRepository.config.value.gifModeEnabled &&
+                            RearHubRepository.gifItems.value.any { it.enabled }
+                        ) {
+                            switchIconToRandomGif()
+                        } else {
+                            dismissToStockSubscreen()
+                        }
                         return true
                     }
                     return false
@@ -192,6 +273,46 @@ class RearAppIconActivity : ComponentActivity() {
             gestureDetector.onTouchEvent(event)
             true
         }
+        gifView = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+        }
+        rootContainer.addView(
+            gifView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        clockContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(8, 12, 8, 12)
+            visibility = View.GONE
+        }
+        clockTimeView = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+            typeface = Typeface.DEFAULT_BOLD
+            setShadowLayer(4f, 0f, 1.5f, Color.argb(180, 0, 0, 0))
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        clockDateView = TextView(this).apply {
+            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            setShadowLayer(3f, 0f, 1f, Color.argb(180, 0, 0, 0))
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        clockContainer.addView(clockTimeView)
+        clockContainer.addView(clockDateView)
+        rootContainer.addView(
+            clockContainer,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            )
+        )
         contentColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -249,16 +370,21 @@ class RearAppIconActivity : ComponentActivity() {
                 Gravity.CENTER
             )
         )
-        val swipeHint = ImageView(this).apply {
+        swipeHint = ImageView(this).apply {
             setImageResource(R.drawable.ic_rear_swipe_up)
             scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(10, 4, 10, 4)
+            background = GradientDrawable().apply {
+                setColor(Color.argb(100, 0, 0, 0))
+                cornerRadius = 18f
+            }
             contentDescription = null
         }
         rootContainer.addView(
             swipeHint,
             FrameLayout.LayoutParams(
-                36,
-                18,
+                44,
+                22,
                 Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             ).apply {
                 bottomMargin = 10
@@ -269,7 +395,27 @@ class RearAppIconActivity : ComponentActivity() {
 
     private fun applyIntent(intent: Intent?) {
         autoCloseJob?.cancel()
+        stopActiveGif()
         isClosing = false
+        gifHapticEnabled = intent?.getBooleanExtra(EXTRA_GIF_HAPTIC, true) ?: true
+
+        val gifPath = intent?.getStringExtra(EXTRA_GIF_PATH)?.takeIf { it.isNotBlank() }
+        if (gifPath != null && showGifContent(
+                gifPath = gifPath,
+                scaleName = intent.getStringExtra(EXTRA_GIF_SCALE),
+                clockName = intent.getStringExtra(EXTRA_GIF_CLOCK),
+                durationMs = intent.getLongExtra(EXTRA_DURATION_MS, 60_000L)
+            )
+        ) {
+            return
+        }
+
+        isGifMode = false
+        isShowingGifOnRear = false
+        gifView.visibility = View.GONE
+        clockContainer.visibility = View.GONE
+        contentColumn.visibility = View.VISIBLE
+        swipeHint.visibility = View.VISIBLE
 
         val targetPkg = intent?.getStringExtra(EXTRA_TARGET_PKG)?.takeIf { it.isNotBlank() }
             ?: packageName
@@ -388,6 +534,27 @@ class RearAppIconActivity : ComponentActivity() {
         if (isClosing || isFinishing) return
         isClosing = true
         autoCloseJob?.cancel()
+        clockTickJob?.cancel()
+        if (isGifMode && ::gifView.isInitialized) {
+            gifView.animate().cancel()
+            if (::clockContainer.isInitialized && clockContainer.visibility == View.VISIBLE) {
+                clockContainer.animate().alpha(0f).setDuration(200L).start()
+            }
+            gifView.animate()
+                .alpha(0f)
+                .setDuration(200L)
+                .withEndAction {
+                    handledSwipeRestore = true
+                    if (actualDisplayId > Display.DEFAULT_DISPLAY &&
+                        RearHubRepository.config.value.masterEnabled
+                    ) {
+                        RearDisplayEngine.sleepRearFromGifDoubleTap(actualDisplayId)
+                    }
+                    closeWithoutTransition()
+                }
+                .start()
+            return
+        }
         if (!RearHubRepository.config.value.masterEnabled || !::contentColumn.isInitialized) {
             closeWithoutTransition()
             return
@@ -403,8 +570,127 @@ class RearAppIconActivity : ComponentActivity() {
             .start()
     }
 
+    private fun showGifContent(
+        gifPath: String,
+        scaleName: String?,
+        clockName: String?,
+        durationMs: Long
+    ): Boolean {
+        val file = File(gifPath)
+        if (!file.exists() || file.length() < 32L) return false
+
+        val decoded = try {
+            val src = ImageDecoder.createSource(file)
+            ImageDecoder.decodeDrawable(src) { decoder, _, _ ->
+                decoder.setTargetSize(252, 588)
+            }
+        } catch (_: Exception) {
+            null
+        } ?: return false
+
+        stopActiveGif()
+        clockTickJob?.cancel()
+        isGifMode = true
+        isShowingGifOnRear = true
+        returnToStockOnClose = false
+        handledSwipeRestore = false
+        contentColumn.visibility = View.GONE
+        swipeHint.visibility = View.GONE
+        gifView.alpha = 1f
+        gifView.visibility = View.VISIBLE
+
+        val scaleMode = GifScaleMode.entries.firstOrNull { it.name == scaleName } ?: GifScaleMode.CROP
+        gifView.scaleType = if (scaleMode == GifScaleMode.CROP) {
+            ImageView.ScaleType.CENTER_CROP
+        } else {
+            ImageView.ScaleType.FIT_CENTER
+        }
+        gifView.setImageDrawable(decoded)
+        (decoded as? AnimatedImageDrawable)?.start()
+
+        val clockPos = GifClockPosition.entries.firstOrNull { it.name == clockName } ?: GifClockPosition.HIDDEN
+        if (clockPos == GifClockPosition.HIDDEN) {
+            clockContainer.visibility = View.GONE
+        } else {
+            val gravity = when (clockPos) {
+                GifClockPosition.TOP -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                GifClockPosition.CENTER -> Gravity.CENTER
+                GifClockPosition.BOTTOM -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                GifClockPosition.HIDDEN -> Gravity.TOP
+            }
+            clockContainer.layoutParams = (clockContainer.layoutParams as FrameLayout.LayoutParams).apply {
+                this.gravity = gravity
+            }
+            clockContainer.alpha = 1f
+            clockContainer.visibility = View.VISIBLE
+            updateClockViews()
+            clockTickJob = lifecycleScope.launch {
+                while (isGifMode && !isClosing && !isFinishing) {
+                    val waitMs = 60_000L - (System.currentTimeMillis() % 60_000L) + 50L
+                    delay(waitMs)
+                    if (isGifMode && !isClosing && !isFinishing) {
+                        updateClockViews()
+                    }
+                }
+            }
+        }
+
+        val safeMs = durationMs.coerceIn(5_000L, 86_400_000L)
+        currentDurationMs = safeMs
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        RearHubRepository.setStatusLog("Đang phát GIF ngẫu nhiên trên màn phụ (ID=$actualDisplayId)")
+        if (durationMs in 1L..3_600_000L) {
+            autoCloseJob = lifecycleScope.launch {
+                delay(safeMs)
+                dismissSmoothly()
+            }
+        }
+        return true
+    }
+
+    private fun switchIconToRandomGif() {
+        val chosen = RearHubRepository.pickNextRandomGif()
+        if (chosen == null) {
+            if (isGifMode) sleepRearFromGifDoubleTap() else dismissToStockSubscreen()
+            return
+        }
+        autoCloseJob?.cancel()
+        val cfg = RearHubRepository.config.value
+        val durMs = if (cfg.timeoutSeconds <= 0) 86_400_000L else cfg.timeoutSeconds * 1000L
+        val shown = showGifContent(
+            gifPath = chosen.filePath,
+            scaleName = cfg.gifScaleMode.name,
+            clockName = cfg.gifClockPosition.name,
+            durationMs = durMs
+        )
+        if (!shown) {
+            if (isGifMode) sleepRearFromGifDoubleTap() else dismissToStockSubscreen()
+        }
+    }
+
+    private fun sleepRearFromGifDoubleTap() {
+        if (isClosing || isFinishing) return
+        isClosing = true
+        handledSwipeRestore = true
+        autoCloseJob?.cancel()
+        stopActiveGif()
+        if (actualDisplayId > Display.DEFAULT_DISPLAY) {
+            RearDisplayEngine.sleepRearFromGifDoubleTap(actualDisplayId)
+        }
+        closeWithoutTransition()
+    }
+
+    private fun updateClockViews() {
+        val now = Date()
+        clockTimeView.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        clockDateView.text = SimpleDateFormat("EEE, dd/MM", Locale("vi", "VN")).format(now)
+    }
+
     private fun closeWithoutTransition() {
+        clockTickJob?.cancel()
+        stopActiveGif()
         isShowingOnRear = false
+        isShowingGifOnRear = false
         if (!rejectedDefaultDisplay &&
             !handledSwipeRestore &&
             actualDisplayId > Display.DEFAULT_DISPLAY &&

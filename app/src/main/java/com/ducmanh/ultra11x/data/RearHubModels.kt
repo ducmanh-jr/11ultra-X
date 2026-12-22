@@ -5,6 +5,25 @@ enum class AppWakeMode(val label: String) {
     SELECTED_APPS("App đã chọn")
 }
 
+enum class GifScaleMode(val label: String) {
+    CROP("Lấp đầy 126×294"),
+    FIT("Vừa khung OLED")
+}
+
+enum class GifClockPosition(val label: String) {
+    HIDDEN("Ẩn đồng hồ"),
+    TOP("Phía trên"),
+    CENTER("Chính giữa"),
+    BOTTOM("Phía dưới")
+}
+
+data class RearGifItem(
+    val id: String,
+    val name: String,
+    val filePath: String,
+    val enabled: Boolean = true
+)
+
 data class DetectedDisplayInfo(
     val displayId: Int,
     val name: String,
@@ -38,7 +57,11 @@ data class RearHubConfig(
     val showNotificationContent: Boolean = true,
     val manualRestrictedAck: Boolean = false,
     val manualAutostartAck: Boolean = false,
-    val manualOtherPermAck: Boolean = false
+    val manualOtherPermAck: Boolean = false,
+    val gifModeEnabled: Boolean = true,
+    val gifScaleMode: GifScaleMode = GifScaleMode.CROP,
+    val gifClockPosition: GifClockPosition = GifClockPosition.HIDDEN,
+    val gifHapticEnabled: Boolean = true
 )
 
 data class InstalledAppInfo(

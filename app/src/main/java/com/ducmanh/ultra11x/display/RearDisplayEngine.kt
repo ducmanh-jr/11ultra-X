@@ -18,6 +18,7 @@ import android.widget.Toast
 import com.ducmanh.ultra11x.BuildConfig
 import com.ducmanh.ultra11x.data.AppWakeMode
 import com.ducmanh.ultra11x.data.BankBlockReason
+import com.ducmanh.ultra11x.data.RearGifItem
 import com.ducmanh.ultra11x.data.RearHubConfig
 import com.ducmanh.ultra11x.data.RearHubRepository
 import com.ducmanh.ultra11x.permissions.PermissionNavigator
@@ -109,7 +110,31 @@ object RearDisplayEngine {
             if (displayId == Display.DEFAULT_DISPLAY) return
 
             val display = displayManager.getDisplay(displayId) ?: return
-            lastDisplayStates[displayId] = display.state
+            val prevState = lastDisplayStates[displayId] ?: Display.STATE_UNKNOWN
+            val newState = display.state
+            lastDisplayStates[displayId] = newState
+
+            val cfg = RearHubRepository.config.value
+            if (newState == Display.STATE_OFF) {
+                lastIconLaunchMs = 0L
+                if (RearAppIconActivity.isShowingGifOnRear) {
+                    RearHubRepository.requestDismissIcon()
+                }
+                return
+            }
+
+            if (prevState != Display.STATE_ON &&
+                newState == Display.STATE_ON &&
+                cfg.masterEnabled &&
+                cfg.gifModeEnabled &&
+                !RearHubRepository.bankActionBusy.value &&
+                !debugToggleMutex.isLocked &&
+                !RearAppIconActivity.isShowingOnRear &&
+                (System.currentTimeMillis() - lastIconLaunchMs > 1800L) &&
+                RearHubRepository.gifItems.value.any { it.enabled }
+            ) {
+                showRandomGifOnRearAsync()
+            }
         }
     }
 
@@ -395,7 +420,8 @@ object RearDisplayEngine {
         val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
         val rearDisplayOn = target != null &&
             displayManager.getDisplay(target.displayId)?.state == Display.STATE_ON
-        val wasStockShowing = rearDisplayOn && !RearAppIconActivity.isShowingOnRear
+        val wasStockOrGifShowing = rearDisplayOn &&
+            (!RearAppIconActivity.isShowingOnRear || RearAppIconActivity.isShowingGifOnRear)
         val mainScreenOn = powerManager.isInteractive
 
         // Rule V2: When main screen is OFF/locked AND rear screen is idle (OFF),
@@ -426,7 +452,7 @@ object RearDisplayEngine {
                 bypassThrottle = true,
                 notifTitle = displayTitle,
                 notifText = displayText,
-                returnToStockOnFinish = wasStockShowing
+                returnToStockOnFinish = wasStockOrGifShowing
             )
         }
     }
@@ -560,12 +586,77 @@ object RearDisplayEngine {
         }
     }
 
-    fun onRearIconClosed(rearDisplayId: Int, returnToStock: Boolean) {
+    fun sleepRearFromGifDoubleTap(rearDisplayId: Int) {
         if (!initialized || rearDisplayId <= 0) return
-        if (!RearHubRepository.config.value.masterEnabled) return
-        if (!returnToStock) return
+        lastIconLaunchMs = 0L
         scope.launch {
             if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
+                RootManager.sleepRearDisplayOnly(rearDisplayId)
+            }
+        }
+    }
+
+    fun showRandomGifOnRearAsync() {
+        if (!initialized) return
+        scope.launch { showGifOnRear(specificItem = null, bypassThrottle = false) }
+    }
+
+    fun showGifPreviewAsync(item: RearGifItem) {
+        if (!initialized) return
+        scope.launch { showGifOnRear(specificItem = item, bypassThrottle = true) }
+    }
+
+    private suspend fun showGifOnRear(specificItem: RearGifItem?, bypassThrottle: Boolean): Boolean {
+        val cfg = RearHubRepository.config.value
+        if (!cfg.masterEnabled || RearHubRepository.bankActionBusy.value || debugToggleMutex.isLocked) {
+            return false
+        }
+        val now = System.currentTimeMillis()
+        if (!bypassThrottle && now - lastIconLaunchMs < 1500L) {
+            return false
+        }
+        val chosen = specificItem ?: RearHubRepository.pickNextRandomGif() ?: return false
+        val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
+            ?: return false
+        if (target.displayId <= 0) return false
+
+        lastIconLaunchMs = now
+        lastIconPkg = appContext.packageName
+
+        if (displayManager.getDisplay(target.displayId)?.state != Display.STATE_ON) {
+            RootManager.wakeRearDisplayOnly(target.displayId)
+            delay(100L)
+        }
+
+        val durMs = if (cfg.timeoutSeconds <= 0) 86_400_000L else cfg.timeoutSeconds * 1000L
+        val launchRes = RootManager.launchRearAppIcon(
+            appPackage = appContext.packageName,
+            rearDisplayId = target.displayId,
+            targetPackage = appContext.packageName,
+            durationMs = durMs,
+            sessionId = now,
+            isHome = false,
+            returnToStock = false,
+            gifPath = chosen.filePath,
+            gifScaleMode = cfg.gifScaleMode.name,
+            gifClockPos = cfg.gifClockPosition.name,
+            gifHaptic = cfg.gifHapticEnabled
+        )
+        if (launchRes.ok && bypassThrottle) {
+            RearHubRepository.showNotice("✓ Đang phát GIF: ${chosen.name}")
+        }
+        return launchRes.ok
+    }
+
+    fun onRearIconClosed(rearDisplayId: Int, returnToStock: Boolean) {
+        if (!initialized || rearDisplayId <= 0) return
+        val cfg = RearHubRepository.config.value
+        if (!cfg.masterEnabled) return
+        if (!returnToStock) return
+        scope.launch {
+            if (cfg.gifModeEnabled && RearHubRepository.gifItems.value.any { it.enabled }) {
+                showGifOnRear(specificItem = null, bypassThrottle = true)
+            } else if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
                 RootManager.switchToStockSubscreenQuick(rearDisplayId)
             }
         }
@@ -573,6 +664,10 @@ object RearDisplayEngine {
 
     suspend fun restoreStockSubscreenNow(): Boolean {
         if (!initialized) return false
+        val cfg = RearHubRepository.config.value
+        if (cfg.masterEnabled && cfg.gifModeEnabled && RearHubRepository.gifItems.value.any { it.enabled }) {
+            return showGifOnRear(specificItem = null, bypassThrottle = true)
+        }
         val target = RearDisplayInspector.findTargetRearDisplay(appContext, null)
         if (target == null || target.displayId <= 0) {
             RearHubRepository.showNotice("Không tìm thấy màn hình phụ (displayId ≠ 0)", isError = true)

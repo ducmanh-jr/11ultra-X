@@ -12,6 +12,10 @@ class RearHubPrefs(context: Context) {
     fun load(): RearHubConfig {
         val modeOrdinal = prefs.getInt(KEY_APP_WAKE_MODE, 0)
             .coerceIn(0, AppWakeMode.entries.lastIndex)
+        val scaleOrdinal = prefs.getInt(KEY_GIF_SCALE_MODE, 0)
+            .coerceIn(0, GifScaleMode.entries.lastIndex)
+        val clockOrdinal = prefs.getInt(KEY_GIF_CLOCK_POS, 0)
+            .coerceIn(0, GifClockPosition.entries.lastIndex)
         return RearHubConfig(
             masterEnabled = prefs.getBoolean(KEY_MASTER_ENABLED, true),
             showAppIconOnLaunch = prefs.getBoolean(KEY_SHOW_APP_ICON, true),
@@ -28,7 +32,11 @@ class RearHubPrefs(context: Context) {
             showNotificationContent = prefs.getBoolean(KEY_SHOW_NOTIFICATION_CONTENT, true),
             manualRestrictedAck = prefs.getBoolean(KEY_ACK_RESTRICTED, false),
             manualAutostartAck = prefs.getBoolean(KEY_ACK_AUTOSTART, false),
-            manualOtherPermAck = prefs.getBoolean(KEY_ACK_OTHER_PERM, false)
+            manualOtherPermAck = prefs.getBoolean(KEY_ACK_OTHER_PERM, false),
+            gifModeEnabled = prefs.getBoolean(KEY_GIF_MODE_ENABLED, true),
+            gifScaleMode = GifScaleMode.entries[scaleOrdinal],
+            gifClockPosition = GifClockPosition.entries[clockOrdinal],
+            gifHapticEnabled = prefs.getBoolean(KEY_GIF_HAPTIC_ENABLED, true)
         )
     }
 
@@ -50,6 +58,10 @@ class RearHubPrefs(context: Context) {
             putBoolean(KEY_ACK_RESTRICTED, config.manualRestrictedAck)
             putBoolean(KEY_ACK_AUTOSTART, config.manualAutostartAck)
             putBoolean(KEY_ACK_OTHER_PERM, config.manualOtherPermAck)
+            putBoolean(KEY_GIF_MODE_ENABLED, config.gifModeEnabled)
+            putInt(KEY_GIF_SCALE_MODE, config.gifScaleMode.ordinal)
+            putInt(KEY_GIF_CLOCK_POS, config.gifClockPosition.ordinal)
+            putBoolean(KEY_GIF_HAPTIC_ENABLED, config.gifHapticEnabled)
         }
     }
 
@@ -62,8 +74,64 @@ class RearHubPrefs(context: Context) {
         }
     }
 
+    fun loadGifItems(): List<RearGifItem> {
+        val raw = prefs.getString(KEY_GIF_ITEMS_JSON, null) ?: return emptyList()
+        return try {
+            val arr = org.json.JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id")
+                    val name = obj.optString("name")
+                    val path = obj.optString("path")
+                    if (id.isNotBlank() && path.isNotBlank()) {
+                        add(
+                            RearGifItem(
+                                id = id,
+                                name = name.ifBlank { id },
+                                filePath = path,
+                                enabled = obj.optBoolean("enabled", true)
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveGifItems(items: List<RearGifItem>) {
+        val arr = org.json.JSONArray()
+        items.forEach { item ->
+            arr.put(
+                org.json.JSONObject().apply {
+                    put("id", item.id)
+                    put("name", item.name)
+                    put("path", item.filePath)
+                    put("enabled", item.enabled)
+                }
+            )
+        }
+        prefs.edit { putString(KEY_GIF_ITEMS_JSON, arr.toString()) }
+    }
+
+    fun loadLastGifId(): String? = prefs.getString(KEY_LAST_GIF_ID, null)
+
+    fun saveLastGifId(id: String?) {
+        prefs.edit {
+            if (id == null) remove(KEY_LAST_GIF_ID) else putString(KEY_LAST_GIF_ID, id)
+        }
+    }
+
     private companion object {
         const val KEY_STOCK_TIMEOUT_MS = "stock_system_timeout_ms"
+        const val KEY_GIF_MODE_ENABLED = "gif_mode_enabled"
+        const val KEY_GIF_SCALE_MODE = "gif_scale_mode"
+        const val KEY_GIF_CLOCK_POS = "gif_clock_pos"
+        const val KEY_GIF_HAPTIC_ENABLED = "gif_haptic_enabled"
+        const val KEY_GIF_ITEMS_JSON = "gif_items_json"
+        const val KEY_LAST_GIF_ID = "last_gif_id"
         const val KEY_MASTER_ENABLED = "master_enabled"
         const val KEY_SHOW_APP_ICON = "show_app_icon_on_launch"
         const val KEY_APP_ICON_DURATION_SEC = "app_icon_duration_sec"

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "doraemon_main",
+    "displayName": "Doraemon Toàn Cảnh",
+    "remoteFile": "doraemon_126x294_full_canh.gif"
+  },
+  {
+    "id": "doraemon_bread",
+    "displayName": "Bánh Mì Giúp Trí Nhớ",
+    "remoteFile": "banh_mi_giup_tri_nho_126x294_full_canh.gif"
+  },
+  {
+    "id": "doraemon_scene_1",
+    "displayName": "Doraemon Cảnh 1",
+    "remoteFile": "doraemon_scene_1_126x294.gif"
+  },
+  {
+    "id": "doraemon_scene_2",
+    "displayName": "Doraemon Cảnh 2",
+    "remoteFile": "doraemon_scene_2_126x294.gif"
+  },
+  {
+    "id": "doraemon_scene_3",
+    "displayName": "Doraemon Cảnh 3",
+    "remoteFile": "doraemon_scene_3_126x294.gif"
+  },
+  {
+    "id": "doraemon_scene_4",
+    "displayName": "Doraemon Cảnh 4",
+    "remoteFile": "doraemon_scene_4_126x294.gif"
+  },
+  {
+    "id": "doraemon_scene_5",
+    "displayName": "Doraemon Cảnh 5",
+    "remoteFile": "doraemon_scene_5_126x294.gif"
+  }
+]
