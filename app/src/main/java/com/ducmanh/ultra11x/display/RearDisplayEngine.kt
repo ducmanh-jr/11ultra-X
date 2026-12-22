@@ -175,6 +175,9 @@ object RearDisplayEngine {
                     RearHubRepository.setRootReady(true)
                     val timeoutMs = RootManager.readSystemSubscreenTimeoutMs(appContext)
                     RearHubRepository.setSystemTimeoutMs(timeoutMs)
+                    if (!RearHubRepository.config.value.masterEnabled) {
+                        return@collect
+                    }
                     RearHubRepository.setStatusLog(
                         "Shizuku đã sẵn sàng (không cần Root). Bạn có thể đổi thời gian sáng hoặc bật màn phụ ngay."
                     )
@@ -266,6 +269,10 @@ object RearDisplayEngine {
         val ms = if (seconds == 0) 2_147_483_647L else seconds * 1000L
 
         scope.launch {
+            val beforeMs = RootManager.readSystemSubscreenTimeoutMs(appContext)
+            if (beforeMs != null && beforeMs in 5_000L..60_000L) {
+                RearHubRepository.saveStockTimeoutMs(beforeMs)
+            }
             val res = RootManager.setSystemSubscreenTimeoutMs(ms)
             val actual = RootManager.readSystemSubscreenTimeoutMs(appContext)
             RearHubRepository.setSystemTimeoutMs(actual)
@@ -381,6 +388,7 @@ object RearDisplayEngine {
         if (!initialized) return
         val cfg = RearHubRepository.config.value
         if (!cfg.masterEnabled || !cfg.showNotificationsOnRear) return
+        if (RearHubRepository.bankActionBusy.value || debugToggleMutex.isLocked) return
         if (PermissionNavigator.readDevDebugStatus(appContext).isBankSafe) return
         if (!ShizukuBridge.isReady() && !RearHubRepository.rootReady.value) return
 
@@ -615,23 +623,46 @@ object RearDisplayEngine {
         stopRearOverrides()
     }
 
+    fun toggleFromTileAsync(onUpdated: () -> Unit) {
+        if (!initialized) return
+        scope.launch {
+            val status = PermissionNavigator.readDevDebugStatus(appContext)
+            val isActive = RearHubRepository.config.value.masterEnabled && !status.isBankSafe
+            if (!isActive) {
+                enableDebuggingForUltra()
+                onUpdated()
+                BankModeWidgetProvider.updateAll(appContext)
+            } else {
+                val ok = activateBankMode("Ô cài đặt nhanh")
+                onUpdated()
+                BankModeWidgetProvider.updateAll(appContext)
+                Toast.makeText(
+                    appContext,
+                    if (ok) "✓ Đã TẮT 11ultra-X — Màn phụ về mặc định"
+                    else "Cần cấp quyền 1 chạm trong tab Shizuku",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     suspend fun activateBankMode(reason: String = "Thủ công"): Boolean = debugToggleMutex.withLock {
         if (!initialized) return@withLock false
         RearHubRepository.setBankActionBusy(true)
         try {
+        // Phase 1: Instant Lock & Cleanup
         RearHubRepository.updateConfig { it.copy(masterEnabled = false) }
         evaluateAppWatcher(RearHubRepository.config.value)
         stopRearOverrides()
         BankModeWidgetProvider.updateAll(appContext)
-        delay(250L)
+        delay(120L)
 
         val before = PermissionNavigator.readDevDebugStatus(appContext)
         RearHubRepository.setDevDebugStatus(before)
 
-        // If app process was cold-started by Widget/Tile, wait briefly for Shizuku UserService to bind
-        // BEFORE turning off debugging so resetStockSubscreenSensors() always runs!
-        if (!before.isBankSafe && !ShizukuBridge.isReady() && !RootManager.isSuBinaryPresent()) {
-            repeat(12) {
+        // Phase 2: Wait up to 2000ms for Shizuku cold-start bind BEFORE touching ADB/debugging
+        if (!ShizukuBridge.isReady() && !RootManager.isSuBinaryPresent()) {
+            repeat(20) {
                 if (ShizukuBridge.refreshState() == ShizukuState.READY || ShizukuBridge.isReady()) {
                     return@repeat
                 }
@@ -639,18 +670,38 @@ object RearDisplayEngine {
             }
         }
 
-        // Reset subscreen_switch (0 -> 1) so Xiaomi's ContentObserver re-registers double-tap & tilt sensors
+        // Atomic Handover: restore stock timeout -> reset sensors -> bring SubScreenMainActivity to top -> SUB_SCREEN_TIME_ON
+        var handedOverToStock = false
         if (ShizukuBridge.isReady() || RootManager.isSuBinaryPresent()) {
             try {
-                RootManager.resetStockSubscreenSensors()
-                RootManager.triggerXiaomiSubscreenTimeOn()
+                val stockTimeoutMs = RearHubRepository.loadStockTimeoutMs()
+                val curTimeoutMs = RootManager.readSystemSubscreenTimeoutMs(appContext)
+                if (curTimeoutMs != null && curTimeoutMs != stockTimeoutMs) {
+                    RootManager.setSystemSubscreenTimeoutMs(stockTimeoutMs)
+                    RearHubRepository.setSystemTimeoutMs(stockTimeoutMs)
+                }
+                val sensorRes = RootManager.resetStockSubscreenSensors()
+                val rearTarget = RearDisplayInspector.findTargetRearDisplay(appContext, null)
+                if (rearTarget != null && rearTarget.displayId > 0) {
+                    RootManager.switchToStockSubscreenQuick(rearTarget.displayId)
+                }
+                val timeOnRes = RootManager.triggerXiaomiSubscreenTimeOn()
+                handedOverToStock = sensorRes.ok || timeOnRes.ok
+                // Allow misubscreenui time to process handover BEFORE tearing down adbd/Shizuku
+                delay(250L)
             } catch (_: Exception) {
             }
         }
 
         if (before.isBankSafe) {
             BankModeWidgetProvider.updateAll(appContext)
-            RearHubRepository.setStatusLog("✓ Gỡ lỗi USB & Wi-Fi đã tắt sẵn — An toàn vào Ngân hàng.")
+            val msg = if (handedOverToStock) {
+                "✓ Đã TẮT 11ultra-X & khôi phục màn phụ mặc định."
+            } else {
+                "Đã tắt gỡ lỗi sẵn — Shizuku chưa chạy nên chưa reset cảm biến màn phụ."
+            }
+            RearHubRepository.setStatusLog(msg)
+            RearHubRepository.showNotice(msg, isError = !handedOverToStock)
             return@withLock true
         }
 
@@ -728,7 +779,12 @@ object RearDisplayEngine {
             return@withLock false
         }
 
-        RearHubRepository.updateConfig { it.copy(masterEnabled = true) }
+        // Snapshot current stock timeout before enabling 11ultra-X
+        val curStockMs = RootManager.readSystemSubscreenTimeoutMs(appContext)
+        if (curStockMs != null && curStockMs in 5_000L..60_000L) {
+            RearHubRepository.saveStockTimeoutMs(curStockMs)
+        }
+
         val usbRes = PermissionNavigator.setUsbDebuggingDirectResult(appContext, enable = true)
         var wifiError: String? = null
         if (wifiConnected) {
@@ -754,9 +810,10 @@ object RearDisplayEngine {
         RearHubRepository.setHasOneTapPermission(
             PermissionNavigator.hasWriteSecureSettings(appContext)
         )
-        BankModeWidgetProvider.updateAll(appContext)
 
         if (!after.isBankSafe) {
+            RearHubRepository.updateConfig { it.copy(masterEnabled = true) }
+            BankModeWidgetProvider.updateAll(appContext)
             evaluateAppWatcher(RearHubRepository.config.value)
             val msg = when {
                 wifiConnected && after.usbDebugOn && !after.wifiDebugOn ->
@@ -786,6 +843,9 @@ object RearDisplayEngine {
                 "Chưa bật được USB & Wi-Fi"
             }
         }
+        // Rollback to OFF if debugging failed to turn on
+        RearHubRepository.updateConfig { it.copy(masterEnabled = false) }
+        BankModeWidgetProvider.updateAll(appContext)
         RearHubRepository.setStatusLog(missing)
         RearHubRepository.setBankActionFeedback(missing)
         RearHubRepository.showNotice(missing, isError = true, copyText = errDetail ?: missing)
@@ -1070,7 +1130,10 @@ object RearDisplayEngine {
         notifText: String? = null,
         returnToStockOnFinish: Boolean = false
     ) {
-        if (!RearHubRepository.config.value.masterEnabled) return
+        if (!RearHubRepository.config.value.masterEnabled ||
+            RearHubRepository.bankActionBusy.value ||
+            debugToggleMutex.isLocked
+        ) return
         val now = System.currentTimeMillis()
         if (!bypassThrottle && targetPkg == lastIconPkg && now - lastIconLaunchMs < 1200L) {
             return
@@ -1105,6 +1168,11 @@ object RearDisplayEngine {
         RearHubRepository.setRootReady(true)
         delay(120L)
 
+        // Final guard right before launching RearAppIconActivity
+        if (!RearHubRepository.config.value.masterEnabled ||
+            RearHubRepository.bankActionBusy.value ||
+            debugToggleMutex.isLocked
+        ) return
         val safeDurationSec = durationSec.coerceIn(1, 30)
         val launchRes = RootManager.launchRearAppIcon(
             appPackage = appContext.packageName,
@@ -1241,6 +1309,7 @@ object RearDisplayEngine {
             var consecutiveWakes = 0
 
             while (System.currentTimeMillis() < deadlineMs &&
+                RearHubRepository.config.value.masterEnabled &&
                 RearHubRepository.config.value.keepAwakeEnforced
             ) {
                 delay(2000L)

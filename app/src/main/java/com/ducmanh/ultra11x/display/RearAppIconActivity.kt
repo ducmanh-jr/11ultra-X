@@ -388,7 +388,7 @@ class RearAppIconActivity : ComponentActivity() {
         if (isClosing || isFinishing) return
         isClosing = true
         autoCloseJob?.cancel()
-        if (!::contentColumn.isInitialized) {
+        if (!RearHubRepository.config.value.masterEnabled || !::contentColumn.isInitialized) {
             closeWithoutTransition()
             return
         }
@@ -405,7 +405,11 @@ class RearAppIconActivity : ComponentActivity() {
 
     private fun closeWithoutTransition() {
         isShowingOnRear = false
-        if (!rejectedDefaultDisplay && !handledSwipeRestore && actualDisplayId > Display.DEFAULT_DISPLAY) {
+        if (!rejectedDefaultDisplay &&
+            !handledSwipeRestore &&
+            actualDisplayId > Display.DEFAULT_DISPLAY &&
+            RearHubRepository.config.value.masterEnabled
+        ) {
             RearDisplayEngine.onRearIconClosed(actualDisplayId, returnToStockOnClose)
         }
         finishAndRemoveTask()

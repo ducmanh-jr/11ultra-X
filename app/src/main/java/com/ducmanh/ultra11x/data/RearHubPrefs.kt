@@ -53,7 +53,17 @@ class RearHubPrefs(context: Context) {
         }
     }
 
+    fun loadStockTimeoutMs(): Long =
+        prefs.getLong(KEY_STOCK_TIMEOUT_MS, 30_000L).coerceIn(5_000L, 60_000L)
+
+    fun saveStockTimeoutMs(ms: Long) {
+        if (ms in 5_000L..60_000L) {
+            prefs.edit { putLong(KEY_STOCK_TIMEOUT_MS, ms) }
+        }
+    }
+
     private companion object {
+        const val KEY_STOCK_TIMEOUT_MS = "stock_system_timeout_ms"
         const val KEY_MASTER_ENABLED = "master_enabled"
         const val KEY_SHOW_APP_ICON = "show_app_icon_on_launch"
         const val KEY_APP_ICON_DURATION_SEC = "app_icon_duration_sec"

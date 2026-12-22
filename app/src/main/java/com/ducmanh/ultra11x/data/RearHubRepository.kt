@@ -173,4 +173,10 @@ object RearHubRepository {
     fun emitBankBlock(reason: BankBlockReason) {
         _bankBlockEvents.tryEmit(reason)
     }
+
+    fun loadStockTimeoutMs(): Long = prefs?.loadStockTimeoutMs() ?: 30_000L
+
+    fun saveStockTimeoutMs(ms: Long) {
+        prefs?.saveStockTimeoutMs(ms)
+    }
 }
